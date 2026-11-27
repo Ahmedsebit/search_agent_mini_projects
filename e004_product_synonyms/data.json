@@ -1,0 +1,6 @@
+[
+  {"id": "laptop", "title": "Travel laptop", "text": "Lightweight laptop with a long battery life."},
+  {"id": "earbuds", "title": "Sport earbuds", "text": "Water resistant earbuds for exercise."},
+  {"id": "trainers", "title": "Trail trainers", "text": "Durable trainers with a grippy sole."},
+  {"id": "paper", "title": "Paper notebook", "text": "A ruled paper notebook for handwritten meeting notes."}
+]

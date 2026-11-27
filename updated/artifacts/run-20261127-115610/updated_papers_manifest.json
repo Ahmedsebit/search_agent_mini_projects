@@ -1,0 +1,44 @@
+{
+  "A": {
+    "file": "Paper A - Preregistered Lexical Baselines for Personal Email Search (draft).docx",
+    "sha256": "80fd0828e7a91ff3e29e06765b5f8a421ee381b2beb58e386efc67427527f9ba",
+    "tables": 6,
+    "execution_summary": "All E003 arms failed guardrails despite positive targeted effects; E002b is retained. The combined arm gained +0.0327 overall NDCG@10 but lost 0.0495 on mixed queries."
+  },
+  "B": {
+    "file": "Paper B - Gates Before Results (draft).docx",
+    "sha256": "609729a97dc3fff99fe15c850381b13d4d310cf209dab632a310eacf073e734a",
+    "tables": 6,
+    "execution_summary": "Gate outputs are populated for E003-E008; engine candidates are distinguished from actual adoption."
+  },
+  "C": {
+    "file": "Paper C - Quality per Millisecond (draft).docx",
+    "sha256": "95a118c6840c8f33ad944fe99306f2fe3d2fddeb1879d74029fb04b3998a574c",
+    "tables": 4,
+    "execution_summary": "Real timing is reported, but cost conclusions are observational because machine idleness was not controlled."
+  },
+  "D": {
+    "file": "Paper D - Paraphrase Twins (draft).docx",
+    "sha256": "15369eb6c46a5704f55a56d01603b82ce04a19993f623d9e1e7a39ba725c4f35",
+    "tables": 8,
+    "execution_summary": "The lexical control, oracle expansion, dense, hybrid and cross-encoder were evaluated on all 117 twin families; U1b is still pending."
+  },
+  "E": {
+    "file": "Paper E - When Can You Trust Silver Labels (draft).docx",
+    "sha256": "e1d0425d65a68cef370e26fa4f02e9a2f1638142e09c6b28f9fd5be43d5eb6cf",
+    "tables": 6,
+    "execution_summary": "Blind audit sheets are prepared; no human labels were supplied. Recipient also has zero eligible queries. No silver scenario is validated."
+  },
+  "F": {
+    "file": "Paper F - Layered Judges for Grounded Answers (draft).docx",
+    "sha256": "1945993e170a8da369b00bad173679bfc8c62cd131998618ea986c5d7183e948",
+    "tables": 6,
+    "execution_summary": "E009 ran on 155 retained gold queries: JUDGES_NOT_VALIDATED; new silver scenarios and human agreement remain unvalidated."
+  },
+  "G": {
+    "file": "Paper G - Synthetic Personal-Search Benchmark (draft).docx",
+    "sha256": "035de2899f7944856ea35fbdfb53d63fb5d1233e6da63fa7f114374b8ab0319d",
+    "tables": 6,
+    "execution_summary": "The builder finalized 155 gold-only queries; five generated silver scenarios await human audits and recipient has no eligible queries."
+  }
+}

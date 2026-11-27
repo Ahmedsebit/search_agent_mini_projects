@@ -1,0 +1,6 @@
+[
+  {"id": "p-mar", "title": "Latency spike", "text": "Payments requests had elevated latency after a deployment.", "metadata": {"service": "payments", "date": "2026-03-15"}},
+  {"id": "p-apr", "title": "Latency spike", "text": "Payments requests had elevated latency after a deployment.", "metadata": {"service": "payments", "date": "2026-04-01"}},
+  {"id": "a-mar", "title": "Latency spike", "text": "Authentication latency increased during key rotation.", "metadata": {"service": "auth", "date": "2026-03-21"}},
+  {"id": "p-feb", "title": "Invoice outage", "text": "Invoice exports stopped during scheduled maintenance.", "metadata": {"service": "payments", "date": "2026-02-11"}}
+]

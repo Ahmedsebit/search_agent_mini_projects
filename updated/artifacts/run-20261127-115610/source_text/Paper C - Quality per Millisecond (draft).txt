@@ -1,0 +1,203 @@
+[0] Quality per Millisecond: Cost-Aware Gates for Adopting Hybrid and Neural Retrieval
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. The gate definitions, measurement protocol and latency limits in Sections 3 to 5 are final and frozen before any timed run. The only real latency figures are the E002 measurements in Section 6. Every E004 to E008 quality and latency number is a marked placeholder until those runs complete.
+[3] Abstract
+[4] Neural and hybrid retrieval stages are usually judged by how much ranking quality they add. Whether that quality is worth the time it costs is then settled informally, often after the numbers are known, by whoever has to ship the change. We make that judgement a preregistered, measurable verdict. In a chain of preregistered experiments on a synthetic personal-email benchmark (2,000 messages, 200 queries in eight scenarios), every candidate stage must clear two cost gates in addition to its quality gates: a latency budget on the 95th-percentile per-query time, and a minimum quality gain of 0.01 NDCG@10 for every 100 ms added to median latency. Cost gates never adopt anything. They can only hold back a stage that has already passed every quality gate, producing one of two new verdicts: HOLD_COST when a limit is missed, and HOLD_COST_UNVERIFIED when control and treatment were not timed on the same fingerprinted machine. Limits were frozen per experiment before any timing was seen: +20 ms at p95 for two lexical stages, and absolute p95 limits of 150 ms, 200 ms and 600 ms for dense retrieval, rank fusion and cross-encoder re-ranking. The 600 ms limit is deliberately tight enough to bind. A real near-zero-cost change from earlier work (E002: median +0.14 ms, p95 −0.33 ms) passes trivially and shows why a ratio gate needs a small free threshold. [Add one sentence with the E004 to E008 cost outcomes.] We argue that a fixed budget plus a declared exchange rate is the preregistrable counterpart of a Pareto frontier, and we discuss what hardware dependence, warm caches and interpreter overhead do to the result.
+[5] Keywords: retrieval efficiency, latency, cost-aware evaluation, dense retrieval, hybrid retrieval, re-ranking, preregistration, personal search
+[6] 1 Introduction
+[7] A retrieval change that adds quality and costs nothing is easy to accept. The hard cases are the stages that most retrieval roadmaps now contain: a dense encoder, a fusion of lexical and dense lists, or a cross-encoder that re-scores the top of the ranking. Each can add a measurable gain, and each adds time to every query. In most published comparisons the time is reported, if at all, in a separate column, and the trade-off is left to the reader [11]. In practice it is resolved by a judgement call made after the quality numbers are visible, exactly when a team is most motivated to find the extra milliseconds acceptable.
+[8] The experiments behind this paper already treat quality that way. Each one freezes its hypotheses, cohorts and acceptance gates before any treatment run, and a change is adopted only if every gate passes (companion Paper A). Before the first neural stage ran, we noticed that this protocol had a blind spot. Every gate concerned ranking quality, so a stage that was ten times slower for a gain of a few thousandths of NDCG@10 would have been adopted automatically. A preregistered protocol that cannot say no to a slow stage is not neutral; it is biased towards cost.
+[9] We close that gap with a small amendment, called U2, that was written and frozen on 27 November 2026, before any of the affected experiments ran. It adds per-query timing to every run, two kinds of cost gate, a comparability rule tied to a machine fingerprint, and two verdicts that turn "hold the rollout" from an opinion into a recorded outcome. The design choice that matters most is the ordering: cost gates are evaluated only after a stage has passed every quality gate, so they can hold back a good change but can never rescue a bad one.
+[10] Our contributions are:
+[11] A cost-gate formulation with two gate kinds, a latency budget and a minimum gain per added latency, layered strictly after quality gates and producing two explicit verdicts, HOLD_COST and HOLD_COST_UNVERIFIED (Section 3).
+[12] A lightweight CPU timing protocol with warm-up, repeated measurement and a machine fingerprint, under which cross-machine comparisons are refused rather than silently made (Section 4).
+[13] Frozen limits for five experiments, from query rewriting to cross-encoder re-ranking, with the reasoning for each, including one limit set deliberately tight and a rule that a missed limit leads to a new experiment ID, not a looser limit (Section 5).
+[14] A worked example on a real near-zero-cost change, which shows why a ratio gate needs a small free threshold (Section 6).
+[15] [Add the main E004 to E008 cost finding once the timed runs complete.]
+[16] 2 Related Work
+[17] Efficiency in retrieval evaluation. Cascade ranking models made the trade-off between effectiveness and cost an explicit optimisation target, choosing which features or stages to run under a cost model [6]. Work on replicability has argued that run time should be reported and reproduced alongside effectiveness, since a result that cannot be timed the same way twice cannot be compared [11]. Tail latency, rather than mean latency, is what users of interactive services notice, and it is dominated by rare slow requests [12]. We take the latter point directly: our budget is set on the 95th percentile.
+[18] Neural first-stage and re-ranking models. Dense retrieval with dual encoders encodes queries and documents independently, so documents can be embedded once and queries cost one encoder pass plus a vector search [3, 4]. Late-interaction models sit between dual encoders and full cross-attention in both quality and cost [7]. Cross-encoders that read the query and each candidate together are typically the most accurate re-rankers and the most expensive per candidate [5]. Small distilled encoders are designed to cut that cost on commodity hardware [8]. Our three neural stages follow this ordering of expected cost.
+[19] Fusion. Reciprocal rank fusion combines ranked lists using only ranks, with a damping constant k, and remains a strong unsupervised baseline [2]. Its cost is the sum of the fused retrievers plus a merge, which makes a hybrid at least as slow as its slowest component.
+[20] Evaluation rigour and preregistration. Gains in ad hoc retrieval have often failed to add up against strong baselines [9], and statistical practice in IR has been criticised for weak variance reporting [10]. Preregistration fixes analysis choices before the data are seen [13]. Online experimentation practice already treats guardrail metrics, including latency, as conditions a change must not violate regardless of its primary effect [14]. U2 brings that guardrail idea into offline, preregistered retrieval evaluation.
+[21] 3 Cost-Aware Gates
+[22] 3.1 Setting
+[23] All experiments use the project's synthetic benchmark (v1): 2,000 emails and 200 queries, 25 in each of eight scenarios (person, person_topic, topic, attachment, recency, mixed, thread and status). Ranking quality is NDCG@10 [1] and Recall@50. The control at run time is whatever stage chain has been adopted so far; at the time of writing it is the E002b lexical system (NDCG@10 0.6116, Recall@50 0.7031). Each experiment has its own preregistered quality gates: improvement gates on a target cohort, which require a mean delta above 1e-9, and guardrail gates on protected cohorts, which tolerate a loss of at most ε = 0.01. A quality verdict is computed from these gates alone.
+[24] The stages that U2 was written for are E004 (a frozen 10-pair synonym lexicon appended to the query), E005 (benchmark extension with recipient, subject and date-range structure, including a date filter), E006 (a small sentence encoder with exact cosine search, run on CPU), E007 (reciprocal rank fusion of the lexical control and E006, k = 60, depth 100) and E008 (a small cross-encoder that re-scores the control's top 50 at up to 512 tokens, batch size 32).
+[25] 3.2 Two gate kinds
+[26] The first kind, the latency budget (gate C-1), reads one statistic of the per-query latency distribution and checks it against one or more limits that must all hold: a maximum absolute value, a maximum added value over the control, or a maximum ratio to the control. In this paper every C-1 gate uses the 95th percentile. The two lexical stages use an added limit, because their only risk is an accidental slow path on top of an otherwise fast system. The three neural stages use an absolute limit, because they introduce a model whose cost does not depend on the control and whose acceptability is a matter of what an interactive search can afford.
+[27] The second kind, gain per latency (gate C-2), asks whether the quality bought is worth the time spent. It takes the mean NDCG@10 delta over all queries and divides it by the added median latency expressed in units of 100 ms:
+[28] gain per 100 ms = ΔNDCG@10 / (Δp50 / 100 ms).
+[29] The gate passes when this reaches 0.01. Read as a rule of thumb, a stage that adds 300 ms to the median must gain at least 0.03 NDCG@10 overall. One exception is built in: if the median rises by 1 ms or less, the gate passes without computing the ratio. Section 6 shows why the exception is needed.
+[30] The two gates look at different parts of the distribution on purpose. The budget on the 95th percentile protects the slow tail that users feel, while the exchange rate uses the median because it describes the typical query and is far more stable across repeated runs than a tail statistic on 200 queries.
+[31] 3.3 Verdict logic
+[32] Cost gates are marked as such and are kept out of the quality verdict entirely. The quality verdict is formed first from every non-informational quality gate, with the usual outcomes: ADOPT_CANDIDATE, NOT_ADOPTED_FRAGILE, NOT_ADOPTED_GUARDRAIL_FAILURE, NULL_RESULT or NOT_EVALUABLE. Only when that verdict is ADOPT_CANDIDATE do the cost gates come into play, and they can only replace it with a hold (Table 1).
+[33] Table 1. How cost gates modify the quality verdict. Cost gates are consulted only when every quality gate has passed.
+[34] Quality verdict
+[35] Cost gate state
+[36] Final verdict
+[37] Action
+[38] ADOPT_CANDIDATE
+[39] All cost gates pass
+[40] ADOPT_CANDIDATE
+[41] Append the stage to the frozen control
+[42] ADOPT_CANDIDATE
+[43] Any evaluable cost gate fails
+[44] HOLD_COST
+[45] Do not adopt; plan a cheaper variant under a new ID
+[46] ADOPT_CANDIDATE
+[47] No cost gate fails, but one is not evaluable
+[48] HOLD_COST_UNVERIFIED
+[49] Re-time both arms on one machine; do not adopt until then
+[50] Any other verdict
+[51] Not consulted
+[52] Unchanged
+[53] As for the quality verdict
+[54] Two properties follow from this ordering. First, cost cannot rescue quality: a stage that fails a guardrail is rejected for that reason, whatever its speed, and the record says so. Second, a demonstrated failure outranks missing evidence: if one cost gate fails and another cannot be evaluated, the verdict is HOLD_COST, because the stage is known to be too slow and re-timing would not change that.
+[55] The two hold verdicts are intended to be different in kind. HOLD_COST is a finding about the stage: it works, but not at an acceptable price on this hardware. HOLD_COST_UNVERIFIED is a finding about the evidence: the quality case is made but the cost case has not been measured properly. Keeping them apart stops a missing measurement being read as a pass.
+[56] 4 Measurement Protocol
+[57] 4.1 Timing
+[58] Every run, control and treatment alike, is produced by the same harness, which times the full retrieval pipeline per query. The protocol was fixed with the amendment and has four parts. Timing is CPU-only: graphics devices are hidden from the process unless the operator has set the device list explicitly, and the setting is recorded either way. Before timing begins, the first five queries are run untimed, which loads models, fills caches and builds any lazily constructed index; the time spent on construction and warm-up is recorded separately and is never part of a gate. Each query is then run three times with a high-resolution clock, and the median of the three is that query's latency. Finally, the run file stores the per-query latencies together with a summary (count, p50, p95 and mean).
+[59] Percentiles are computed by linear interpolation over the 200 per-query medians. The p50 is therefore a median of medians, and with 200 queries the p95 is an interpolation between the 190th and 191st slowest values, so roughly ten queries sit above it. The clock covers the pipeline's search call only, from query text to ranked list. It excludes metric computation and file output, and it includes everything a deployed search would do per query: normalization, rewriting, encoding, retrieval, fusion and re-ranking.
+[60] 4.2 Machine fingerprint and comparability
+[61] Each run also stores a fingerprint of the machine that timed it: operating system, architecture, processor string, logical core count, interpreter version, a truncated hash of the host name and the visible-device setting. A short hash over these fields is the fingerprint identifier.
+[62] A cost gate compares a control run with a treatment run only if both carry timing information and both fingerprint identifiers match. If either run has no timing block, or the two were timed on different machines, the gate is not evaluable, and a stage that has passed every quality gate then receives HOLD_COST_UNVERIFIED. The preregistration asks for both arms to be run back to back on the same idle machine. The rule is strict on purpose: a dense encoder timed on a desktop against a control timed on a laptop would yield an added latency that is mostly a hardware difference.
+[63] 4.3 What the protocol deliberately leaves out
+[64] Some costs are outside the gates. One-time model loading is excluded by the warm-up and reported separately, because it is paid once per process, not per query. Document-side encoding for the dense stages is cached and is not timed per query; it is an indexing cost. Memory footprint, energy and model size are not measured at all. All limits are per query, for the full pipeline, after warm-up.
+[65] 5 Frozen Limits
+[66] The limits were chosen before any timing was seen and are summarised in Table 2. They describe an interactive search on a laptop CPU.
+[67] Table 2. Frozen cost limits per experiment (cohort: all 200 v1 queries).
+[68] Experiment
+[69] Stage added
+[70] C-1 latency budget (p95)
+[71] C-2 minimum gain per +100 ms of p50
+[72] E004
+[73] Synonym lexicon query rewrite
+[74] Added ≤ 20 ms
+[75] Not gated
+[76] E005
+[77] Structure routing and date-range filter
+[78] Added ≤ 20 ms
+[79] Not gated
+[80] E006
+[81] Dense retrieval alone (CPU)
+[82] ≤ 150 ms
+[83] ≥ 0.01 NDCG@10
+[84] E007
+[85] Lexical and dense rank fusion
+[86] ≤ 200 ms
+[87] ≥ 0.01 NDCG@10
+[88] E008
+[89] Cross-encoder re-ranking of top 50
+[90] ≤ 600 ms
+[91] ≥ 0.01 NDCG@10
+[92] C-2 passes automatically for E006 to E008 if the median rises by 1 ms or less.
+[93] Lexical stages. Query rewriting and a date filter should add almost nothing. A budget of +20 ms at the 95th percentile is not a statement about acceptable user experience; it is a tripwire for an implementation error, such as rescanning the whole corpus for each query. There is no exchange-rate gate for these stages because their expected cost is close to zero and, as Section 6 shows, a ratio with a near-zero denominator carries no information.
+[94] Dense retrieval and fusion. Encoding one short query with a small sentence encoder on CPU, followed by an exact search over a few thousand vectors, normally takes well under 50 ms. The 150 ms limit for E006 leaves room for a slower laptop without letting a pathological setup through. Fusion runs both the lexical control and the dense retriever and merges two lists, so E007 receives a slightly larger allowance of 200 ms.
+[95] Re-ranking. E008 is the limit most likely to bind, and that is deliberate. Scoring 50 query–email pairs at up to 512 tokens with a cross-encoder on CPU can approach 600 ms. If E008 improves quality but misses the limit, the verdict is HOLD_COST, and the follow-up is a cheaper variant under a new experiment ID, for example an E008b that re-ranks only the top 20 or truncates emails to 256 tokens. The limit is not loosened after the fact. This is the clause that gives the gate its force: without it, every missed budget would invite a renegotiated budget.
+[96] Exchange rate. The common C-2 rate of 0.01 NDCG@10 per 100 ms of median latency applies to all three neural stages. For scale, the whole cumulative normalization gain measured in Paper A (+0.016 NDCG@10 over BM25) would pay for only about 160 ms. The rate is an explicit statement of what the project is willing to pay; it is not derived from user data.
+[97] Every limit is recorded in the experiment's gates file next to its quality gates. On the record of the preregistration, no existing quality gate was changed by the amendment; for E008 the amendment also converted latency from a figure that was reported but not gated into a gated condition.
+[98] 6 A Near-Zero-Cost Change: E002
+[99] The only real timing figures available at the time of writing come from E002, the query normalization experiment reported in Paper A. Against the BM25 baseline, normalization raised NDCG@10 by +0.011 (95% bootstrap CI −0.004 to +0.029) and changed latency by +0.14 ms at the median and −0.33 ms at the 95th percentile. E002 predates the amendment, so it was never subject to cost gates, and we use it only to show how the gates behave on a cheap change.
+[100] Table 3. E002 latency against the BM25 baseline, scored retrospectively under the E004/E005 limits and the C-2 rule. The latency figures are real; the gate outcomes are illustrative.
+[101] Quantity
+[102] Value
+[103] Gate outcome
+[104] ΔNDCG@10 (all 200 queries)
+[105] +0.011
+[106] Not a cost gate
+[107] Added p50 latency
+[108] +0.14 ms
+[109] C-2: below the 1 ms free threshold, passes without a ratio
+[110] Added p95 latency
+[111] −0.33 ms
+[112] C-1 (added ≤ 20 ms): passes
+[113] Gain per +100 ms, if computed
+[114] ≈ 7.9 NDCG@10
+[115] Shown only to illustrate the instability of the ratio
+[116] The last row is the reason for the free threshold. Dividing a gain of 0.011 by an added median of 0.14 ms gives roughly 7.9 NDCG@10 per 100 ms, a number that is three orders of magnitude above the required 0.01 and has no physical meaning. A sub-millisecond difference in median latency is within the noise of three repeats on a general-purpose machine, and dividing by noise yields a ratio that can be arbitrarily large or, with a small negative denominator, negative. The 1 ms threshold removes that case: a change that does not measurably slow the median is not asked to justify its cost.
+[117] The negative p95 delta is equally instructive. A change that adds a normalization step to every query is unlikely to make the tail genuinely faster, so −0.33 ms is best read as measurement noise at the tail. It sets a practical floor on what the protocol can resolve on 200 queries: differences of a few tenths of a millisecond are not interpretable, while the limits in Table 2 are two to three orders of magnitude larger. [Add an A/A timing run (control against itself on the timing machine) to quantify this floor before the E004 to E008 results are interpreted.]
+[118] 7 Results: E004 to E008
+[119] The timed runs have not yet been completed on the full benchmark. Table 4 fixes the format in which they will be reported. Quality deltas are against the frozen control at run time, over all 200 v1 queries; latency figures come from one fingerprinted machine per experiment.
+[120] Table 4. Quality and cost outcomes for E004 to E008. [Fill from the gate evaluation output for each experiment. Report the quality verdict before cost gates and the final verdict after them.]
+[121] Exp
+[122] ΔNDCG@10 (all)
+[123] p50 control → treatment (added)
+[124] p95 treatment (added)
+[125] Gain per +100 ms of p50
+[126] C-1
+[127] C-2
+[128] Final verdict
+[129] E004
+[130] [E004 Δ]
+[131] [E004 p50]
+[132] [E004 p95]
+[133] Not gated
+[134] [PASS/FAIL]
+[135] Not gated
+[136] [E004 verdict]
+[137] E005
+[138] [E005 Δ]
+[139] [E005 p50]
+[140] [E005 p95]
+[141] Not gated
+[142] [PASS/FAIL]
+[143] Not gated
+[144] [E005 verdict]
+[145] E006
+[146] [E006 Δ]
+[147] [E006 p50]
+[148] [E006 p95]
+[149] [E006 ratio]
+[150] [PASS/FAIL]
+[151] [PASS/FAIL]
+[152] [E006 verdict]
+[153] E007
+[154] [E007 Δ]
+[155] [E007 p50]
+[156] [E007 p95]
+[157] [E007 ratio]
+[158] [PASS/FAIL]
+[159] [PASS/FAIL]
+[160] [E007 verdict]
+[161] E008
+[162] [E008 Δ]
+[163] [E008 p50]
+[164] [E008 p95]
+[165] [E008 ratio]
+[166] [PASS/FAIL]
+[167] [PASS/FAIL]
+[168] [E008 verdict]
+[169] Three readings were fixed in advance: whether any stage that passed its quality gates was held for cost, and by which gate; for E006, which replaces the lexical system and is mainly diagnostic, how its cost feeds into E007, whose fused pipeline pays for both retrievers; and for E008, whether a HOLD_COST verdict triggers the cheaper follow-up under a new ID.
+[170] [Write two or three paragraphs here: for each experiment, whether the quality verdict was ADOPT_CANDIDATE and, if so, whether the cost gates confirmed or held it; the construction-plus-warm-up time reported separately for each neural stage; and, if E008 is held, the preregistered follow-up chosen for E008b.]
+[171] [Add a quality-versus-latency scatter of the control and the five treatments, with the C-1 limits as vertical lines and the C-2 exchange rate as a sloped line through the control, for description only.]
+[172] 8 Discussion
+[173] Why fixed budgets and not a Pareto frontier. The usual way to present a quality–cost trade-off is a Pareto frontier: plot each system by quality and latency and keep the ones that no other system beats on both. A frontier is an honest description, but it is not a decision. It says which systems are not dominated; it does not say which of them to ship, and the choice of a point on it is typically made after the frontier is drawn. That is the same post hoc freedom that preregistration exists to remove [13].
+[174] The gates in this paper can be read as a frontier with the decision written down in advance. On the quality–latency plane, the C-1 budget is a vertical line beyond which nothing is acceptable, and the C-2 exchange rate is a line through the control with slope 0.01 NDCG@10 per 100 ms. A stage is acceptable on cost only if it falls in the region bounded by both. Writing that region down before any run turns the trade-off into a pass or fail test and makes the project's willingness to pay explicit and open to challenge as a number. The frontier remains useful as a description of results, and Table 4 is meant to be read next to one, but it does not decide adoption.
+[175] The price of a hard threshold. A fixed budget has the obvious weakness that a stage at 599 ms passes and one at 601 ms does not. We accept that. The alternative, a soft budget with discretion near the edge, reintroduces the judgement call the gate was meant to replace, and every discretionary pass sets a precedent for the next one. The no-loosening rule for E008 makes the cost of a near miss concrete and bounded: one more experiment ID, with its own preregistration, testing a cheaper variant.
+[176] Absolute versus relative limits. An added limit says a stage must not slow the existing system much, which suits stages expected to be almost free. An absolute limit says the resulting pipeline must still be interactive, which suits stages that bring their own model. A purely relative limit on a neural stage would be self-defeating if the control were itself slow, since a large control latency makes any addition look small.
+[177] Cost gates as guardrails, not objectives. Cost gates never adopt a stage. This mirrors guardrail metrics in online experiments [14]: a change is judged on its primary effect, and latency only constrains what can be shipped. One consequence is that a fast stage with no quality gain is never "worth it" by our rules; it is a NULL_RESULT. Another is that a stage which is faster but slightly worse cannot buy its way in, since it never reaches ADOPT_CANDIDATE.
+[178] 9 Limitations and Threats to Validity
+[179] Hardware dependence. Every limit is in milliseconds on one class of machine, a laptop CPU, and every outcome is conditional on the machine that produced it. The fingerprint rule prevents comparisons across machines, but it does not make the verdict portable. A stage held on one laptop could pass on a faster desktop, and a graphics device would change the neural stages by an order of magnitude; the protocol excludes one by construction. Frequency scaling, thermal throttling and background load are not controlled beyond the instruction to use an idle machine, and the fingerprint does not record them. Verdicts mean "on this machine, at this budget". [Add the timing machine's processor, core count and interpreter version.]
+[180] Warm caches. The five untimed warm-up queries remove model loading from the per-query figures, and document embeddings are cached rather than computed per query. Both choices model a long-running search process and are correct for that setting, but they exclude a user's first query after start-up, which can be far slower. That time is recorded but no gate reads it. The three timed repeats of each query also run back to back, so the second and third repeats benefit from processor caches warmed by the first; taking the median of three reduces noise but measures a warm query, not a cold one.
+[181] Interpreter overhead. The whole pipeline, including the lexical control, runs in an interpreted language, and the clock includes interpreter overhead, list handling and tokenization alongside the model calls. That has two effects. Absolute numbers will be higher than in an optimised implementation, which makes the absolute budgets for E006 to E008 conservative. More subtly, the added latency of a neural stage is measured against a control whose own cost is inflated by the interpreter, so the relative cost of the neural stage may be understated compared with a compiled lexical engine.
+[182] Statistical resolution. Latency has no confidence interval in this protocol. Each p95 rests on about ten slow queries out of 200, and 45 of the 200 queries are duplicates of others, so the tail is estimated from fewer distinct queries than it appears. The E002 figures show that differences below a millisecond are noise. The limits are far above that floor, but a stage that lands within a few percent of a limit should be read with that in mind. The C-2 gate uses the query-weighted quality delta, not the de-duplicated one used for fragility checks.
+[183] Scope. The benchmark is synthetic, so query lengths, email lengths and therefore encoding and re-ranking costs may differ from real mailboxes. Memory, energy and indexing cost are not gated. The exchange rate of 0.01 NDCG@10 per 100 ms was chosen by the author as a statement of preference, not estimated from user behaviour, and a different rate could reverse a verdict. All experiments were designed and run by one author.
+[184] 10 Conclusion
+[185] Adding a neural or hybrid stage to a retrieval system is a decision about quality and about time, and only the first is usually preregistered. We added a latency budget on the tail and a minimum gain per added millisecond at the median, kept both out of the quality verdict, and gave them two outcomes of their own: HOLD_COST when a stage is too slow for what it buys, and HOLD_COST_UNVERIFIED when the timing evidence is missing or not comparable. The limits were frozen before any timing, one of them deliberately tight, and a missed limit leads to a cheaper experiment under a new ID rather than a renegotiated number. A real near-zero-cost change passes trivially and shows why the ratio needs a free threshold. [Add the E004 to E008 cost conclusion.] The protocol costs a few lines of harness code and a table of numbers written down in advance, and it makes "hold the rollout" something a run can say.
+[186] Data and Code Availability
+[187] The synthetic corpus, queries, judgements, preregistration documents, frozen gate files, timing harness and evaluation code will be released with the camera-ready version, together with the per-query latency records and machine fingerprints of every timed run. [Add the repository link after publication review.]
+[188] References
+[189] [1] K. Järvelin and J. Kekäläinen. 2002. Cumulated Gain-Based Evaluation of IR Techniques. ACM Transactions on Information Systems 20, 4.
+[190] [2] G. V. Cormack, C. L. A. Clarke and S. Büttcher. 2009. Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods. In Proceedings of SIGIR 2009.
+[191] [3] N. Reimers and I. Gurevych. 2019. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. In Proceedings of EMNLP-IJCNLP 2019.
+[192] [4] V. Karpukhin, B. Oğuz, S. Min, P. Lewis, L. Wu, S. Edunov, D. Chen and W. Yih. 2020. Dense Passage Retrieval for Open-Domain Question Answering. In Proceedings of EMNLP 2020.
+[193] [5] R. Nogueira and K. Cho. 2019. Passage Re-ranking with BERT. arXiv:1901.04085.
+[194] [6] L. Wang, J. Lin and D. Metzler. 2011. A Cascade Ranking Model for Efficient Ranked Retrieval. In Proceedings of SIGIR 2011.
+[195] [7] O. Khattab and M. Zaharia. 2020. ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT. In Proceedings of SIGIR 2020.
+[196] [8] W. Wang, F. Wei, L. Dong, H. Bao, N. Yang and M. Zhou. 2020. MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers. In Advances in Neural Information Processing Systems 33 (NeurIPS 2020).
+[197] [9] T. G. Armstrong, A. Moffat, W. Webber and J. Zobel. 2009. Improvements That Don't Add Up: Ad-Hoc Retrieval Results Since 1998. In Proceedings of CIKM 2009.
+[198] [10] T. Sakai. 2014. Statistical Reform in Information Retrieval? SIGIR Forum 48, 1.
+[199] [11] S. Hofstätter and A. Hanbury. 2019. Let's Measure Run Time! Extending the IR Replicability Infrastructure to Include Performance Aspects. In Proceedings of the Open-Source IR Replicability Challenge (OSIRRC) at SIGIR 2019.
+[200] [12] J. Dean and L. A. Barroso. 2013. The Tail at Scale. Communications of the ACM 56, 2.
+[201] [13] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. 2018. The Preregistration Revolution. Proceedings of the National Academy of Sciences 115, 11.
+[202] [14] R. Kohavi, R. Longbotham, D. Sommerfield and R. M. Henne. 2009. Controlled Experiments on the Web: Survey and Practical Guide. Data Mining and Knowledge Discovery 18, 1.

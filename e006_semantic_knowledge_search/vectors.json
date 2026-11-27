@@ -1,0 +1,4 @@
+{
+  "documents": {"password": [1, 0, 0, 0], "billing": [0, 1, 0, 0], "exports": [0, 0, 1, 0], "deletion": [0, 0, 0, 1]},
+  "queries": {"I forgot my credentials. How do I regain access?": [0.95, 0.02, 0.02, 0.01]}
+}

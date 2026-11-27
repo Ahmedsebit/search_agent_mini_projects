@@ -1,0 +1,11 @@
+experiment: E008
+shared: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\configs\shared_e008.yaml
+output_dir: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e008
+depth: 50
+arms:
+  treatment:
+    base: frozen_control
+    stages:
+    - type: rerank
+      scorer: cross_encoder
+      depth: 50

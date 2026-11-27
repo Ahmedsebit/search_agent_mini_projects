@@ -1,0 +1,6 @@
+[
+  {"query": "cache latency", "relevance": {"cache": 2}},
+  {"query": "database backup", "relevance": {"backups": 2, "cache": 1}},
+  {"query": "deployment rollback", "relevance": {"deploy": 2}},
+  {"query": "document retention", "relevance": {"retention": 2}}
+]

@@ -1,0 +1,278 @@
+[0] Gates Before Results: Preregistration and Machine-Checkable Adoption Verdicts for Retrieval Experiments
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. The E001, E002 and E002b numbers in Section 6 and the E003 audit figures are real results on the synthetic benchmark. The two engine defects in Section 7 were found with end-to-end smoke tests on toy data and are reported as defects, not as results. Every E003 to E008 verdict in Section 8 is a marked placeholder until those experiments run.
+[3] Abstract
+[4] Retrieval changes are usually accepted on the strength of an aggregate score, a judgement made after the numbers are visible and often by the person who built the change. We describe a method that moves the decision before the result. For each experiment, the hypotheses, query cohorts, parameters and acceptance gates are frozen in advance as data, and a small engine evaluates them against paired runs to produce one of seven explicit verdicts: ADOPT_CANDIDATE, NOT_ADOPTED_FRAGILE, NOT_ADOPTED_GUARDRAIL_FAILURE, NULL_RESULT, NOT_EVALUABLE, HOLD_COST and HOLD_COST_UNVERIFIED. Gate kinds cover targeted improvement, guardrails with a fixed tolerance of 0.01, a de-duplication check, paraphrase-family robustness and latency cost. Validity preconditions separate an experiment the benchmark cannot measure from one that failed, and any change after a result requires a new experiment ID. On a synthetic personal-email benchmark, the protocol turned a query normalizer that passed all four of its gates with an interval including zero (+0.011 NDCG@10, 95% CI −0.004 to +0.029) into a separately preregistered fix whose cumulative gain excludes zero (+0.016, CI +0.004 to +0.032), with 171 untargeted queries exactly unchanged. End-to-end tests of the engine on toy data also exposed two defects in the decision logic itself, both fixed before any real run of the affected experiments. [Add one sentence summarising the E003 to E008 verdict pattern once the runs complete.]
+[5] Keywords: preregistration, evaluation methodology, retrieval experiments, acceptance gates, guardrails, reproducibility, personal search
+[6] 1 Introduction
+[7] A retrieval change is usually built, run on a test collection, and kept if the headline metric goes up. This is fast, but it leaves the decision open to every choice made after seeing the result: which cohort to highlight, which regression to call noise, which threshold counts as meaningful. IR has documented the cost of this freedom for years, from improvements that do not add up against strong baselines [2] to statistical practice that leaves effects ambiguous [5, 6].
+[8] Preregistration addresses the same problem in other empirical fields by fixing the analysis before the data are seen [7]. In retrieval it is rarely used, and a written plan still needs a human to interpret it after the run, which reopens much of the freedom it was meant to remove.
+[9] This paper describes a lighter alternative that keeps the plan executable. Gates are written as data, in a small YAML file per experiment, and a single engine reads that file, evaluates every gate on paired control and treatment runs, and returns a verdict from a closed set. The preregistration document, the code that checks it and the result therefore share one definition of every cohort and threshold, so a threshold cannot drift between what was promised and what was checked.
+[10] We developed the method on a side project that builds a personal email search system step by step on a fully synthetic benchmark. The companion paper (Paper A) [15] reports the lexical experiments; here we focus on the method itself.
+[11] Our contributions are:
+[12] A taxonomy of machine-checkable gate kinds for retrieval experiments, covering improvement, guardrail, invariance, per-query retention, fragility under de-duplication, paraphrase-family robustness and cost (Section 4).
+[13] A verdict function that maps gate outcomes to seven explicit decisions, separating "did not help", "broke something", "cannot be measured" and "too expensive" (Section 5).
+[14] Procedural rules around the engine: validity preconditions before any treatment run, a hashed and frozen cohort file, a single frozen control, and a new experiment ID for any post-result change (Section 3).
+[15] A case study on real results in which the per-query layer of the protocol exposed a name-collision regression that every aggregate gate passed, and the fix entered as a new experiment (Section 6).
+[16] Two defects in the decision logic found by end-to-end tests on toy data, which show that a verdict engine needs the same testing as the systems it judges (Section 7).
+[17] 2 Related Work
+[18] Rigour in IR evaluation. Armstrong et al. showed that many reported ad hoc retrieval gains were measured against weak baselines and did not accumulate [2]. Reproducibility efforts responded with shared, strong baselines [3]. Sakai argued for effect sizes and interval estimates over bare significance claims [5], and Smucker et al. compared significance tests for IR and found paired randomisation and bootstrap tests well behaved [6]. Fuhr catalogued common evaluation mistakes [11]. Our gates make these lessons binding on the decision rather than advisory in the write-up.
+[19] Preregistration and analytic flexibility. Simmons et al. showed how undisclosed flexibility in analysis inflates false positives [8], and Nosek et al. described preregistration as the remedy [7]. Retrieval experiments are well suited to it, because their data (queries and judgements) can be frozen and their analyses expressed as code.
+[20] Guardrails in controlled experiments. Online experimentation practice distinguishes the metric a change is meant to improve from guardrail metrics that must not degrade, and treats the launch decision as a function of both [9, 10]. Our guardrail gates follow this idea offline, per cohort, with a fixed tolerance.
+[21] Measures and treatments. NDCG [4] is the primary measure, and metadata-derived labels are checked against human labels with Cohen's κ [12]. The treatments judged by the engine include BM25 [1], dense sentence embeddings [13], reciprocal-rank fusion [14] and cross-encoder re-ranking [16]; their details belong to the companion papers.
+[22] 3 Protocol
+[23] 3.1 Benchmark and control
+[24] All experiments run on a fully synthetic benchmark of 2,000 generated emails and 200 queries, 25 in each of eight scenarios (person, person_topic, topic, attachment, recency, mixed, thread and status). The 200 queries hold 155 unique strings, so 45 are exact repeats; the attachment scenario has only six unique strings, and every temporal query uses the word "latest".
+[25] The current control is defined in one frozen file and recorded in every run. It changes only after an experiment's decision is written, and each change is appended to its history. Experiments run in sequence, each against the control its predecessor left behind; running two experiments against the same stale control and stacking their gains is not allowed.
+[26] 3.2 What is frozen, and when
+[27] Before any treatment run, each experiment fixes its hypotheses, its treatment and every parameter, its cohorts, its gates and the decision rules. Cohorts are defined from a query annotation file that is itself frozen by hash. For E003 and later experiments on the original benchmark, the annotation file carries SHA-256 ca0acd5db4dbed7a232f88ed664bce4cb9a5e5e6fb9cc7f26e3e29f5daff6d49, recorded in the preregistration and in the parameter file. Derived benchmarks receive their own hashes when built. A silver-label audit records the hash of the query file it was made for, and a mismatch makes every dependent gate not evaluable.
+[28] Some components are frozen across all experiments: the BM25 parameters, tokenizer and stopwords, the earlier normalization logic, the benchmark queries and judgements, and the metric code.
+[29] 3.3 New ID on change
+[30] Any change made after a result is seen becomes a new experiment ID with its own preregistration. Re-running an arm with altered parameters and reporting it under the old ID is not allowed. This makes a negative verdict durable: the follow-up is visibly a second attempt (E002b after E002, or a planned E008b after a cost hold on E008). Amendments are permitted only before the first run of the experiments they touch, and may only add gates. The U1 to U3 amendment of 27 November 2026, which added paraphrase-robustness, latency and label-audit gates to E004 to E008, was registered under that rule: no run file for those experiments existed yet, and no existing gate changed.
+[31] 3.4 Gate 0: validity preconditions
+[32] Some experiments cannot be measured on a given benchmark, and a failure to measure should not be recorded as a failure of the idea. Gate 0 checks the corpus and judgements before any treatment run. For E003 it consists of six checks (Table 1). Each arm needs only the checks relevant to its mechanism. If an arm's Gate 0 fails, the arm is recorded as NOT EVALUABLE on this benchmark and is not run; the prescribed follow-up is a benchmark extension, not a tuning pass.
+[33] Table 1. Gate 0 validity preconditions for E003.
+[34] Check
+[35] Threshold
+[36] Required by
+[37] G0-1 Every email has a parseable timestamp
+[38] 100%
+[39] E003-T, E003-FT
+[40] G0-2 Sender field populated
+[41] ≥ 99%
+[42] E003-F, E003-FT
+[43] G0-3 Relevant emails of attachment queries carry an attachment name
+[44] ≥ 90%
+[45] E003-F, E003-FT
+[46] G0-4 For temporal queries, the newest relevant email holds the top grade
+[47] ≥ 80% of multi-relevant temporal queries
+[48] E003-T, E003-FT
+[49] G0-5 Relevant emails of full-name sender queries have that sender
+[50] ≥ 90%
+[51] E003-F, E003-FT
+[52] G0-6 All 200 annotated queries have judgements
+[53] 100%
+[54] All arms
+[55] G0-4 is the critical check. If the judgements do not reward recency, a recency re-rank cannot raise NDCG, and running one would only produce a misleading null. [Add the E003 Gate 0 outcome per check.]
+[56] 3.5 Measurement conventions
+[57] Deltas are computed per query (treatment minus control) and averaged within a cohort. A query counts as changed when its NDCG@10 moves by more than 10⁻⁹, and an improvement gate needs a mean delta above the same tolerance so that floating-point noise cannot pass it. Every mean-based gate is reported with a paired bootstrap 95% interval (10,000 resamples, seed 20261124). The interval is descriptive and is not itself a gate; we discuss that choice in Section 9.
+[58] 4 Gate Kinds
+[59] A gate is one line of data: an identifier, the hypothesis it tests, a cohort, a metric, a kind and, where needed, a threshold or minimum cohort size. Gates are of three types. Quality gates decide adoption. Cost gates can only hold back a stage that passed every quality gate. Informational gates are computed and reported but never enter the verdict. Table 2 lists the kinds the engine supports.
+[60] Table 2. Gate kinds in the verdict engine.
+[61] Kind
+[62] Requirement
+[63] Role
+[64] gt0
+[65] Cohort mean delta > 10⁻⁹
+[66] Improvement
+[67] guard
+[68] Cohort mean delta ≥ −ε (ε = 0.01)
+[69] Guardrail
+[70] equal
+[71] Cohort mean delta = 0 within 10⁻⁹
+[72] Guardrail (by-construction check)
+[73] invariant_lists
+[74] Every query in the cohort returns an identical top-k list
+[75] Guardrail
+[76] per_query_retain
+[77] Every query in the cohort keeps treatment ≥ control − ε
+[78] Guardrail
+[79] family_gt0
+[80] Mean oriented paraphrase-family delta > 10⁻⁹
+[81] Improvement
+[82] family_guard
+[83] Mean oriented paraphrase-family delta ≥ −ε
+[84] Guardrail
+[85] latency_budget
+[86] p50 or p95 latency within an absolute, added or relative budget
+[87] Cost
+[88] gain_per_latency
+[89] Cohort mean quality delta per +100 ms of median latency ≥ a minimum
+[90] Cost
+[91] 4.1 Improvement gates
+[92] An improvement gate states what the change is for, on the cohort the hypothesis concerns: E004's lexicon expansion is judged on the 96 paraphrase queries. A gate may also compare against a run other than the control; E007's hybrid must beat dense retrieval alone as well as the control.
+[93] 4.2 Guardrails and the choice of ε
+[94] Guardrails protect what the change is not for. Every experiment carries guardrails on untargeted cohorts (canonical-wording queries, person queries, temporal queries, cohorts with no cue), each requiring a mean delta of at least −0.01. The tolerance is the same in every experiment and was fixed before the first one.
+[95] Three stricter guardrail kinds exist for claims that should hold exactly. An invariant_lists gate requires identical top-k lists; E003's temporal arm must leave all 150 non-temporal queries untouched, and E004 must leave every unexpanded query unchanged. An equal gate checks a by-construction property, such as E008's requirement that re-ranking the top 50 leaves Recall@50 unchanged. A per_query_retain gate protects named queries one by one. Since E002b, the two queries whose collision E002b fixed are protected in every later experiment, by this gate or by an invariance gate over all original queries, so a later change cannot silently reintroduce the collision.
+[96] 4.3 The fragility check
+[97] Because 45 of the 200 queries are repeats, a gain on a repeated string counts several times. The engine therefore computes every mean-based gate twice: query-weighted, and de-duplicated with each unique query string weighted once. A gate that passes query-weighted but fails the same threshold de-duplicated is reported as PASS (fragile). A fragile pass still counts as a pass for that gate, but an arm whose improvement gate is fragile cannot be adopted. In the attachment scenario one string appears 14 times and another seven times, so a large query-weighted gain there may rest on two strings.
+[98] 4.4 Family gates
+[99] Topic paraphrases are the dominant source of error in this benchmark. Under the E002b control, the 96 paraphrase queries average NDCG@10 of 0.242 against 0.931 for the 54 canonical-wording queries, and all 28 zero-scoring queries use a paraphrase. The U1 amendment therefore adds a paraphrase-twin benchmark: every unique query containing a term from the frozen ten-pair lexicon becomes a family of two queries that differ only in that term and share the source query's judgements. This gives 117 families, and any score difference within a family is caused by wording alone.
+[100] Family gates test four statistics: the absolute NDCG@10 gap between wordings, the worse of the two scores, the paraphrase score, and the top-10 overlap. Each delta is oriented so that positive means better, and a gate needs at least 30 families or it is not evaluable. Improvement on the gap is always paired with improvement on the worse wording. Otherwise a system could narrow the gap by making canonical queries worse.
+[101] 4.5 Cost gates
+[102] Quality-only gates would adopt a much slower stage for a tiny gain. A latency_budget gate bounds the median or 95th-percentile latency per query, either absolutely (150 ms for dense retrieval, 200 ms for the hybrid, 600 ms for re-ranking) or as added time (20 ms for query rewriting and filters). A gain_per_latency gate requires at least 0.01 NDCG@10 per +100 ms of added median latency, so a re-ranker adding 300 ms must gain at least 0.03; a treatment that adds no more than 1 ms passes automatically.
+[103] Timing is only comparable on the same machine. Runs are timed on CPU after five untimed warm-up queries, each query runs three times and the median is kept, and a machine fingerprint is stored with each run. If control and treatment were timed on different machines, or timing is missing, every cost gate is not evaluable. The budgets were fixed before any timing was seen.
+[104] 4.6 Informational gates
+[105] Some quantities are worth reporting but should not decide anything. E004's family gates are informational because its lexicon was derived from the benchmark's own vocabulary, so it closes the wording gap by construction. Marking such gates informational lets the preregistration record the prediction without letting a guaranteed pass carry an adoption.
+[106] 5 Verdict Logic
+[107] The engine computes one verdict per experiment, or per component when an experiment bundles several mechanisms. The order of the rules matters, and we give it in full.
+[108] First, informational gates are set aside. Second, a quality verdict is computed from the remaining non-cost gates. If the experiment had at least one improvement gate and every improvement gate is not evaluable, the verdict is NOT_EVALUABLE, whatever the guardrails say. Otherwise not-evaluable gates are removed, and if nothing remains the verdict is again NOT_EVALUABLE. If every remaining gate passes, the verdict is ADOPT_CANDIDATE, unless an improvement gate passed only as fragile, in which case it is NOT_ADOPTED_FRAGILE. If any guardrail failed, the verdict is NOT_ADOPTED_GUARDRAIL_FAILURE, even if an improvement gate also failed, because a regression needs analysis before anything else. If only improvement gates failed, the verdict is NULL_RESULT. Third, cost gates are consulted only when the quality verdict is ADOPT_CANDIDATE: a failed cost gate gives HOLD_COST, and a cost gate that could not be evaluated gives HOLD_COST_UNVERIFIED.
+[109] Table 3. Verdicts and the action each one prescribes.
+[110] Verdict
+[111] Meaning
+[112] Action
+[113] ADOPT_CANDIDATE
+[114] All gates pass; no fragile improvement
+[115] Append the stage to the frozen control
+[116] NOT_ADOPTED_FRAGILE
+[117] Improvement holds only with repeated queries counted each time
+[118] Do not adopt
+[119] NOT_ADOPTED_GUARDRAIL_FAILURE
+[120] A protection gate failed
+[121] Do not adopt; analyse the regressed queries first
+[122] NULL_RESULT
+[123] Nothing broke; the target did not improve
+[124] Record it; do not adopt
+[125] NOT_EVALUABLE
+[126] Cohort too small or missing, or every improvement gate blocked
+[127] Record it; extend or validate the benchmark
+[128] HOLD_COST
+[129] Quality passes; a latency or cost-benefit gate fails
+[130] Do not adopt; plan a cheaper variant under a new ID
+[131] HOLD_COST_UNVERIFIED
+[132] Quality passes; timing missing or from different machines
+[133] Re-time both arms on one machine
+[134] The separation between these outcomes is the main practical value of the method. A NULL_RESULT and a NOT_EVALUABLE look the same on a leaderboard but call for opposite responses: the idea did not help, or the benchmark could not tell. HOLD_COST keeps a quality win on record while refusing to pay for it.
+[135] When an experiment bundles components, as E005 does with recipient and subject routing on one side and a date-range filter on the other, each gate may be tagged with a component. Tagged gates decide only their component, untagged gates apply to all, and a component with any not-evaluable quality gate of its own is NOT_EVALUABLE. This lets a validated component be adopted while an unvalidated sibling waits.
+[136] 6 Case Study: E001 to E002b
+[137] The first three experiments ran under written gates of the same design, before the engine took its present form. They are the only experiments in this series with real results.
+[138] E001 established a BM25 baseline [1] at NDCG@10 of 0.596 and Recall@50 of 0.688. E002 added a deterministic query normalizer for aliases, initials and hyphenation, with four preregistered gates: a positive Recall@50 change on the 29 targeted queries, no NDCG@10 regression on those queries, and both metrics within ±0.01 on the 171 untargeted queries. All four passed. The alias cohort gained 0.220 NDCG@10, the untargeted queries were exactly unchanged, and latency was unaffected (median +0.14 ms, 95th percentile −0.33 ms).
+[139] An aggregate reading would have stopped there. The protocol also requires per-query outcome counts for every cohort, and those showed two regressions inside the targeted cohort. In "emails from Fatima Ali" and "rollout from Fatima Ali", an alias rule for the bare token "Ali" fired inside a full name and rewrote it as a nickname for a different sender. The cohort means absorbed both losses, and over all 200 queries the gain was +0.011 NDCG@10 with a 95% bootstrap interval of −0.004 to +0.029, which includes zero.
+[140] The new-ID rule then shaped the response. Rather than patching the normalizer and re-reporting E002, the fix was preregistered as E002b with E002 as its control, its own cohorts (the three collision queries, seven safe alias queries that had to keep their gains, the other targeted queries, and the rest) and seven gates, including per-query correction of the two diagnostic queries. All seven passed. Exactly the two damaged queries changed, reversing their losses, and every other query was unchanged.
+[141] Table 4. Real results for the case study (200 queries; 95% paired bootstrap intervals computed after the fact for E001 to E002b).
+[142] Comparison
+[143] Gates passed
+[144] ΔNDCG@10 [95% CI]
+[145] Notes
+[146] E001 baseline
+[147] n/a
+[148] 0.596 (absolute)
+[149] Recall@50 0.688
+[150] E002 − E001
+[151] 4 of 4
+[152] +0.011 [−0.004, +0.029]
+[153] Alias cohort +0.220; 2 regressions
+[154] E002b − E001 (cumulative)
+[155] 7 of 7 (vs E002)
+[156] +0.016 [+0.004, +0.032]
+[157] Both regressions reversed
+[158] E002b control
+[159] n/a
+[160] 0.6116 (absolute)
+[161] Recall@50 0.7031
+[162] The cumulative interval now excludes zero. The episode also changed the protocol. The two collision queries became a standing guardrail in later experiments, and the per-query layer that had exposed the collision became a first-class gate kind rather than a reporting habit. What inspection finds is folded into the next preregistration, not into a revised claim about the last one.
+[163] 7 Defects Found in the Engine
+[164] A verdict engine is code, and code has bugs. Before any real run of E004 to E008, we ran each experiment end to end on toy data: a small synthetic corpus, deterministic stand-ins for the neural models, and hand-filled label sheets. These smoke runs exist to exercise the machinery. Their numbers are not evidence and are not reported; the evaluator marks such outputs as smoke runs and refuses to treat them as valid. Two defects in the decision logic surfaced.
+[165] 7.1 Adoption on guardrails alone
+[166] The first version of the verdict function removed not-evaluable gates and then judged the rest. In a smoke run of the label-audit path, every improvement gate of a component was blocked because its silver labels were not validated, while its guardrails passed. The remaining gates were all passing guardrails, so the function returned ADOPT_CANDIDATE for a component whose improvement had never been measured. The fix is the first rule in Section 5: if any improvement gate existed and all of them are not evaluable, the verdict is NOT_EVALUABLE. Guardrails can veto an adoption but can no longer carry one. The rule was registered in the U1 to U3 amendment as an engine change applying to all experiments.
+[167] 7.2 One bad scenario blocking a good one
+[168] The silver-label audit for the structured-query extension originally required an overall agreement threshold across all scenarios. In a smoke run where one scenario's labels were deliberately poor and another's were sound, the overall κ fell below threshold and both scenarios' gates became not evaluable. A valid scenario was blocked by an unrelated invalid one. The fix makes every threshold per scenario: at least 30 labelled pairs, κ of at least 0.60 between silver and human labels, and silver precision of at least 0.80. Overall κ is now reported only. A scenario is validated on its own record, so a bad scenario no longer blocks a good one.
+[169] Neither defect was visible in the preregistration text, which read correctly in both cases. Both concern the boundary between "could not measure" and "measured and passed", the distinction the verdict set exists to preserve. The decision logic therefore deserves end-to-end tests that deliberately construct blocked, missing and mixed-quality inputs before any real experiment depends on it.
+[170] 8 Results: E003 to E008 Verdicts
+[171] E003 to E008 have been preregistered but not yet run on the benchmark. Table 5 lists their gates and the structure of their verdicts; every outcome is a placeholder. When they run, each verdict will be reported exactly as the engine returns it, with the query-weighted value, the de-duplicated value and the bootstrap interval for every gate.
+[172] Table 5. Preregistered gates and verdicts for E003 to E008. [Fill each verdict from the engine output.]
+[173] Experiment
+[174] Treatment
+[175] Quality gates (improvement / guardrail)
+[176] Cost gates
+[177] Verdict
+[178] E003-F
+[179] Field-weighted lexical scoring with cue routing
+[180] 1 / 6
+[181] none
+[182] [E003 verdict]
+[183] E003-T
+[184] Recency re-rank for temporal queries
+[185] 3 / 3
+[186] none
+[187] [E003 verdict]
+[188] E003-FT
+[189] Field and temporal combined
+[190] 1 / 4
+[191] none
+[192] [E003 verdict]
+[193] E004
+[194] Fixed ten-pair synonym lexicon
+[195] 3 / 6 (2 family gates informational)
+[196] C-1
+[197] [E004 verdict]
+[198] E005
+[199] Recipient and subject routing; date-range filter
+[200] 4 / 3 across two components
+[201] C-1
+[202] [E005 verdict per component]
+[203] E006
+[204] Dense retrieval alone
+[205] 4 / 3 (1 informational)
+[206] C-1, C-2
+[207] [E006 verdict]
+[208] E007
+[209] Reciprocal-rank fusion of control and dense
+[210] 6 / 6
+[211] C-1, C-2
+[212] [E007 verdict]
+[213] E008
+[214] Cross-encoder re-ranking of the top 50
+[215] 1 / 7 (1 informational)
+[216] C-1, C-2
+[217] [E008 verdict]
+[218] E003's improvement count includes its detector-exactness and invariance gates, and E005's guardrail count includes its invariance check on the original 200 queries; E007 counts include optional gates on the structured-query extension. [Confirm the gate counts against the final gate files before submission.]
+[219] Table 6. Verdict distribution across E003 to E008. [Fill once all runs complete.]
+[220] Verdict
+[221] Count
+[222] Experiments
+[223] ADOPT_CANDIDATE
+[224] [count]
+[225] [list]
+[226] NOT_ADOPTED_FRAGILE
+[227] [count]
+[228] [list]
+[229] NOT_ADOPTED_GUARDRAIL_FAILURE
+[230] [count]
+[231] [list]
+[232] NULL_RESULT
+[233] [count]
+[234] [list]
+[235] NOT_EVALUABLE
+[236] [count]
+[237] [list]
+[238] HOLD_COST
+[239] [count]
+[240] [list]
+[241] HOLD_COST_UNVERIFIED
+[242] [count]
+[243] [list]
+[244] Some outcomes were predicted in writing before any run. The E003 coverage audit found that 80 of the 83 queries scoring below 0.5 NDCG@10 use a paraphrase, so field weighting and recency re-ranking were expected to leave that error untouched, and the attachment cohort was expected to show a fragile pass. E004 is an oracle upper bound because its lexicon came from the benchmark. E008's 600 ms budget is the one most likely to bind, and a HOLD_COST there would lead to a cheaper variant under a new ID. [Write two or three paragraphs comparing each prediction with the verdict actually returned, including any case where the engine's verdict surprised the author.]
+[245] 9 Discussion
+[246] 9.1 The cost of rigour
+[247] The method is not free. Each experiment needs a preregistration, a gate file, cohort annotations and, from E004 on, a timed run on a quiet machine. Gate 0 audits, label sheets and smoke runs add more. [Add the author-hours spent on preregistration and gate design per experiment.] The protocol also slows iteration by design: experiments run in sequence against the current control, and a fix after a result costs a full new preregistration. For a single developer on a side project this overhead is noticeable.
+[248] Against that, the method repaid its cost early. The E002 collision would have shipped under an aggregate reading. The two engine defects would have produced wrong verdicts on real data, one of them an adoption. The cost is front-loaded and mostly fixed, while the benefit grows with the number of changes judged.
+[249] 9.2 Gates as data
+[250] Keeping gates as data makes amendments visible as diffs, lets a reviewer check that the gate in the paper is the gate that ran, and lets the engine be tested in isolation. The cost is expressiveness: a hypothesis that fits no gate kind needs new engine code, which must itself be tested.
+[251] 9.3 What the verdicts do not decide
+[252] The bootstrap interval is reported beside every gate but is not a gate. We made this choice because a strict interval requirement on cohorts of 13 to 25 queries would turn most small, real improvements into nulls, and because the de-duplication check already addresses the most common way a mean misleads on this benchmark. The result is that an ADOPT_CANDIDATE can rest on a gain whose interval includes zero, as E002's did. The verdict name says "candidate" for that reason, and the interval travels with it.
+[253] 10 Limitations
+[254] All experiments were designed, preregistered, run and judged by one author. Freezing gates before results removes much of the post-hoc freedom, but it does not remove the freedom to set gates that a change is likely to pass, and no second person reviewed the gate files before they were frozen. The silver-label audit also relies on a single labeller.
+[255] The benchmark is fully synthetic. Its regularities, such as a fixed ten-pair paraphrase lexicon, a single temporal operator and heavy query repetition, shaped several gate kinds. On real query logs the fragility check, the family gates and Gate 0 would need different cohorts and thresholds, and some gate kinds may matter less.
+[256] Gates can be set too loose. A guardrail tolerance of 0.01 on a mean can hide a large regression on one query if other queries in the cohort improve; the per-query retention gate covers only queries that someone has already named. Improvement gates require only a positive mean, so a negligible gain can pass. Cost budgets describe a laptop CPU and are a judgement call fixed in advance. Not-evaluable guardrails are dropped from the quality verdict rather than blocking it, which is correct when a cohort is simply absent but could let a too-small guardrail cohort fail silently; the minimum cohort sizes are the only defence. Finally, only two engine defects have been found so far, which says more about the tests written than about the defects remaining.
+[257] 11 Conclusion
+[258] Judging a retrieval change against gates frozen before the result, evaluated by code and summarised as one of seven explicit verdicts, makes the decision reproducible and its failure modes legible. On real results, the method turned an aggregate pass with a hidden name collision into a separately registered fix whose cumulative gain excludes zero. On toy data, testing the engine end to end exposed two ways the decision logic could adopt or block the wrong thing, both fixed before they could affect a real run. [Add the conclusion drawn from the E003 to E008 verdicts.] The method is small enough to adopt in any first-stage retrieval project, and its main requirement is discipline about one rule: a change after the result is a new experiment.
+[259] Data and Code Availability
+[260] The synthetic corpus, queries, judgements, cohort annotation files and their hashes, preregistration documents, gate files and the verdict engine with its tests will be released with the camera-ready version. [Add the repository link after publication review.]
+[261] References
+[262] [1] S. Robertson and H. Zaragoza. 2009. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3, 4.
+[263] [2] T. G. Armstrong, A. Moffat, W. Webber and J. Zobel. 2009. Improvements That Don't Add Up: Ad-Hoc Retrieval Results Since 1998. In Proceedings of CIKM 2009.
+[264] [3] J. Lin et al. 2016. Toward Reproducible Baselines: The Open-Source IR Reproducibility Challenge. In Proceedings of ECIR 2016.
+[265] [4] K. Järvelin and J. Kekäläinen. 2002. Cumulated Gain-Based Evaluation of IR Techniques. ACM Transactions on Information Systems 20, 4.
+[266] [5] T. Sakai. 2014. Statistical Reform in Information Retrieval? SIGIR Forum 48, 1.
+[267] [6] M. D. Smucker, J. Allan and B. Carterette. 2007. A Comparison of Statistical Significance Tests for Information Retrieval Evaluation. In Proceedings of CIKM 2007.
+[268] [7] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. 2018. The Preregistration Revolution. Proceedings of the National Academy of Sciences 115, 11.
+[269] [8] J. P. Simmons, L. D. Nelson and U. Simonsohn. 2011. False-Positive Psychology: Undisclosed Flexibility in Data Collection and Analysis Allows Presenting Anything as Significant. Psychological Science 22, 11.
+[270] [9] R. Kohavi, R. Longbotham, D. Sommerfield and R. M. Henne. 2009. Controlled Experiments on the Web: Survey and Practical Guide. Data Mining and Knowledge Discovery 18, 1.
+[271] [10] R. Kohavi, D. Tang and Y. Xu. 2020. Trustworthy Online Controlled Experiments: A Practical Guide to A/B Testing. Cambridge University Press.
+[272] [11] N. Fuhr. 2017. Some Common Mistakes in IR Evaluation, and How They Can Be Avoided. SIGIR Forum 51, 3.
+[273] [12] J. Cohen. 1960. A Coefficient of Agreement for Nominal Scales. Educational and Psychological Measurement 20, 1.
+[274] [13] N. Reimers and I. Gurevych. 2019. Sentence-BERT: Sentence Embeddings Using Siamese BERT-Networks. In Proceedings of EMNLP-IJCNLP 2019.
+[275] [14] G. V. Cormack, C. L. A. Clarke and S. Büttcher. 2009. Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods. In Proceedings of SIGIR 2009.
+[276] [15] A. Sebit. 2026. Preregistered Lexical Baselines for Personal Email Search: What Normalization and Field/Temporal Signals Actually Buy. Companion working draft (Paper A). [Update the citation once Paper A has a venue.]
+[277] [16] R. Nogueira and K. Cho. 2019. Passage Re-ranking with BERT. arXiv:1901.04085.

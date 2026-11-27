@@ -1,0 +1,6 @@
+[
+  {"id": "reset-new", "title": "CloudDesk password reset", "text": "Reset your password using the verified recovery link. A recovery code expires after ten minutes.", "metadata": {"product": "clouddesk", "updated_at": "2026-03-20"}},
+  {"id": "reset-old", "title": "CloudDesk password reset archive", "text": "Reset your password using the legacy recovery link.", "metadata": {"product": "clouddesk", "updated_at": "2026-01-05"}},
+  {"id": "invoice-reset", "title": "InvoiceHub password reset", "text": "Reset your password from the InvoiceHub account page.", "metadata": {"product": "invoicehub", "updated_at": "2026-03-22"}},
+  {"id": "receipts", "title": "CloudDesk billing receipts", "text": "Download billing receipts from the subscription page.", "metadata": {"product": "clouddesk", "updated_at": "2026-03-01"}}
+]

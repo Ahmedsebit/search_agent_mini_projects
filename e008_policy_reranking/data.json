@@ -1,0 +1,6 @@
+[
+  {"id": "domestic", "title": "Domestic hotel reimbursement", "text": "Hotel reimbursement limits for domestic travel follow the local accommodation schedule."},
+  {"id": "international", "title": "International conference travel", "text": "For a conference outside your home country, claim approved hotel costs under the international accommodation policy."},
+  {"id": "remote", "title": "Remote conference attendance", "text": "Online conference registration is reimbursable but hotel expenses are not applicable."},
+  {"id": "receipts", "title": "Hotel receipt requirements", "text": "Attach a hotel receipt to every travel reimbursement request."}
+]

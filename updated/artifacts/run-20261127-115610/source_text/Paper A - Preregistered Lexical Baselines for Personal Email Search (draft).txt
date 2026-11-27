@@ -1,0 +1,316 @@
+[0] Preregistered Lexical Baselines for Personal Email Search: What Normalization and Field/Temporal Signals Actually Buy
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. Sections 1 to 6 use the real E001, E002 and E002b results. Section 7 holds the frozen E003 design, and every E003 number is a marked placeholder until the run completes on the full benchmark.
+[3] Abstract
+[4] Personal email search is usually studied with large learned rankers, yet many deployed systems still rest on a lexical core whose small changes are rarely evaluated with care. We report a chain of preregistered experiments on a synthetic personal-email benchmark of 2,000 messages and 200 queries spread over eight search scenarios. Each experiment fixes its hypotheses, cohorts and acceptance gates before any treatment run. A BM25 baseline (E001) reaches NDCG@10 of 0.596 and Recall@50 of 0.688. Query normalization of aliases, initials and hyphenation (E002) passes its gates, raising NDCG@10 by 0.220 on alias queries, but its overall gain is small (+0.011, 95% bootstrap CI −0.004 to +0.029) and it introduces two regressions in which a surname is treated as an alias. A context-aware fix (E002b) removes both regressions and brings the cumulative gain over the baseline to +0.016 NDCG@10 (CI +0.004 to +0.032). A coverage audit then shows that 80 of the 83 queries scoring below 0.5 NDCG@10 fail on vocabulary mismatch, not on field or time handling, which bounds what field-aware and recency-aware lexical scoring (E003) can achieve. [Add one sentence with the E003 outcome.] We argue that per-cohort gates, explicit no-regression guardrails and a benchmark coverage audit before each experiment expose effects that aggregate scores hide.
+[5] Keywords: personal search, email search, BM25, query normalization, field weighting, recency ranking, preregistration, evaluation methodology
+[6] 1 Introduction
+[7] People search their own mail for a message from a named colleague, the latest decision on a project, or an attachment they remember only vaguely. These needs differ from web search. The collection is private, queries are short and often name a person, and the right answer is frequently the most recent of several near-duplicates. Prior work has shown that ranking by time alone is a weak baseline for email and that relevance and recency must be combined with care [4]. In practice, many systems still keep a lexical scorer such as BM25 [1] at the first stage, so changes to that stage affect everything above it.
+[8] Small lexical changes are attractive because they are cheap, transparent and fast. They are also easy to over-claim. A change that fixes a handful of queries can produce an aggregate gain that looks convincing on a leaderboard while quietly breaking a different handful. IR has a long record of improvements that do not add up once baselines and variance are treated properly [8, 11].
+[9] This paper follows one lexical system through a sequence of small, preregistered changes. Before each experiment we froze the hypotheses, the query cohorts that each hypothesis concerns, the acceptance gates and the parameter values. Results were then judged only against those gates. When a result revealed a problem, the fix became a new experiment ID with its own preregistration rather than a retuned version of the old one.
+[10] Our contributions are:
+[11] A preregistered evaluation protocol for lexical personal search with per-cohort improvement gates and explicit no-regression guardrails (Section 3).
+[12] Evidence that query normalization helps the queries it targets but introduces a specific failure, surname-as-alias collisions, which an aggregate score conceals; and a context-aware fix that removes it without side effects (Sections 5 and 6).
+[13] A benchmark coverage audit, run before the field and temporal experiment, which shows where field-aware and recency-aware scoring can and cannot help, and which predicts a null result on most of the remaining error (Section 7).
+[14] [Add the E003 finding once the run completes.]
+[15] 2 Related Work
+[16] Personal and email search. Stuff I've Seen established personal information retrieval as a distinct problem with its own re-finding behaviour [3]. Carmel et al. revisited email ranking and showed that mixing relevance with recency outperforms either signal alone [4]. Learned rankers for personal search must also deal with click bias, since private collections cannot be judged by third parties [5]. Our work is complementary: we study the lexical first stage under controlled conditions rather than a learned ranker on logs.
+[17] Field weighting. BM25F extends BM25 to documents with multiple weighted fields by combining field-level term frequencies before saturation [2]. Email has natural fields (sender, recipients, subject, body, attachment names), which makes it a natural fit, but the benefit depends on whether queries actually target those fields.
+[18] Temporal ranking. Time-based language models [6] and recency estimation methods [7] give priors that favour recent documents. In email, a query word such as "latest" is an explicit request for recency, which allows a query-dependent rather than global prior.
+[19] Vocabulary mismatch. Different people use different words for the same concept [12]. Lexical methods cannot bridge such gaps without expansion or semantic matching, which bounds what any purely lexical change can achieve.
+[20] Rigour in IR evaluation. Weak baselines and missing variance estimates have inflated reported gains [8, 9]. Paired tests and bootstrap intervals are the usual remedies [11, 14]. Preregistration, common in other empirical fields [10], is rarely used in IR. We adopt it as a practical guard against tuning on the test set.
+[21] 3 Experimental Protocol
+[22] 3.1 Benchmark
+[23] The benchmark is fully synthetic, so it holds no real user data. It contains 2,000 generated emails and 200 queries, with 25 queries in each of eight scenarios: person, person_topic, topic, attachment, recency, mixed (person, topic and recency together), thread and status. Each query has graded relevance judgements. Topic terms appear in queries in two forms: a canonical form that matches the corpus wording (for example, "deployment" or "budget") and a paraphrase that does not ("rollout", "spend plan"). This was a deliberate design choice to make vocabulary mismatch measurable.
+[24] The 200 queries contain 155 unique strings; 45 are exact repeats. Repeats were kept for comparability with earlier runs, and every result below that could be affected is also reported de-duplicated.
+[25] 3.2 Metrics
+[26] The primary metric is NDCG@10 [13]. Secondary metrics are Recall@50, MRR, Precision@10, Recall@10 and DCG@10. Recall@50 matters because the lexical stage hands its top 50 to later stages: a document outside the top 50 is lost to every downstream component. Deltas are computed per query (treatment minus control) and averaged within each cohort. A query counts as changed when its NDCG@10 moves by more than 10⁻⁹.
+[27] 3.3 Preregistration and gates
+[28] Each experiment's document fixes, before any treatment run:
+[29] the treatment specification and every parameter value;
+[30] the cohorts, defined from query annotations that are themselves frozen and hashed;
+[31] improvement gates on the targeted cohorts, normally a strictly positive mean delta;
+[32] guardrail gates on untargeted cohorts, normally a mean delta of at least −0.01 (ε = 0.01);
+[33] the rule that any post-result change becomes a new experiment ID.
+[34] An arm is adopted only when every gate passes. The frozen components (BM25 parameters k1 and b, the tokenizer, stopwords, metric code, queries and judgements) cannot be changed by any later experiment.
+[35] 3.4 Uncertainty
+[36] For E001 to E002b, bootstrap intervals were computed after the fact and are reported for context; they were not part of those gates. For each delta we draw 10,000 paired resamples of the 200 queries (seed 20261124) and report the 2.5th and 97.5th percentiles. From E003 on, the same bootstrap is preregistered and reported beside every gate.
+[37] 4 E001: BM25 Baseline
+[38] E001 is standard BM25 over the full email text. Table 1 gives its scores by scenario, together with those of the final lexical control (E002b) for reference.
+[39] Table 1. NDCG@10 and Recall@50 by scenario for the E001 baseline and the E002b control (200 queries, 25 per scenario).
+[40] Scenario
+[41] Unique queries
+[42] E001 NDCG@10
+[43] E001 Recall@50
+[44] E002b NDCG@10
+[45] E002b Recall@50
+[46] status
+[47] 19
+[48] 1.000
+[49] 0.992
+[50] 1.000
+[51] 0.992
+[52] mixed
+[53] 25
+[54] 0.890
+[55] 1.000
+[56] 0.930
+[57] 1.000
+[58] person
+[59] 19
+[60] 0.880
+[61] 0.646
+[62] 0.951
+[63] 0.709
+[64] attachment
+[65] 6
+[66] 0.510
+[67] 1.000
+[68] 0.510
+[69] 1.000
+[70] thread
+[71] 25
+[72] 0.448
+[73] 0.516
+[74] 0.448
+[75] 0.516
+[76] person_topic
+[77] 24
+[78] 0.433
+[79] 0.750
+[80] 0.450
+[81] 0.811
+[82] topic
+[83] 15
+[84] 0.360
+[85] 0.088
+[86] 0.360
+[87] 0.088
+[88] recency
+[89] 22
+[90] 0.243
+[91] 0.507
+[92] 0.243
+[93] 0.507
+[94] All
+[95] 155
+[96] 0.596
+[97] 0.688
+[98] 0.612
+[99] 0.703
+[100] The spread is wide. Status and mixed queries are nearly solved. Topic and recency queries are poor, and topic Recall@50 of 0.088 means that most relevant topic emails never reach the candidate set. The attachment scenario has perfect recall but middling ranking, and its 25 queries contain only six distinct strings.
+[101] A per-query error analysis of E001 pointed to two separate causes. A small group of person queries failed because the query named a person differently from the corpus (initials such as "O.H.", nicknames such as "Ally", hyphenated forms). A much larger group failed because the query used a paraphrase of the topic term. E002 targets the first cause, which is cheap to fix lexically.
+[102] 5 E002: Query Normalization
+[103] 5.1 Treatment
+[104] E002 adds a deterministic query normalizer in front of the frozen E001 retriever. It maps known aliases and initials to the canonical person name and normalizes hyphenated forms. The document index is unchanged. The preregistered cohorts were targeted (29 queries where at least one rule fires, further split into alias, hyphenation and initials) and none (171 queries where no rule fires).
+[105] The gates required a strictly positive Recall@50 change on targeted queries, no NDCG@10 regression on targeted queries, and both metrics within ±0.01 on the none cohort.
+[106] 5.2 Results
+[107] Table 2. E002 minus E001, by cohort. Outcomes count queries improved, regressed and unchanged on NDCG@10.
+[108] Cohort
+[109] Queries
+[110] ΔNDCG@10
+[111] ΔRecall@50
+[112] ΔMRR
+[113] Improved / regressed / unchanged
+[114] alias
+[115] 10
+[116] +0.2195
+[117] +0.2543
+[118] +0.4715
+[119] 7 / 2 / 1
+[120] hyphenation
+[121] 20
+[122] +0.0033
+[123] +0.0250
+[124] +0.0056
+[125] 1 / 0 / 19
+[126] initials
+[127] 1
+[128] +0.0798
+[129] +0.1250
+[130] +0.1250
+[131] 1 / 0 / 0
+[132] targeted (all rules)
+[133] 29
+[134] +0.0757
+[135] +0.0877
+[136] +0.1626
+[137] 7 / 2 / 20
+[138] none
+[139] 171
+[140] 0.0000
+[141] 0.0000
+[142] 0.0000
+[143] 0 / 0 / 171
+[144] All
+[145] 200
+[146] +0.0110
+[147] +0.0127
+[148] +0.0236
+[149] 7 / 2 / 191
+[150] Cohorts overlap: a query can trigger several rules, so the rows do not sum to the targeted total.
+[151] All four E002 gates passed. The none cohort was unchanged to the last digit, so the normalizer had no side effects on queries it did not touch. Latency was unaffected: median per-query latency rose by 0.14 ms and the 95th percentile fell by 0.33 ms, both within measurement noise.
+[152] The aggregate gain is nonetheless fragile. Over all 200 queries the NDCG@10 change is +0.011 with a 95% bootstrap interval of −0.004 to +0.029, which includes zero. Even on the 29 targeted queries the interval (−0.027 to +0.189) includes zero, because two large regressions offset the gains.
+[153] 5.3 The collision failure
+[154] The two regressions are instructive. "emails from Fatima Ali" lost 0.641 NDCG@10 and "rollout from Fatima Ali" lost 0.362. In both, an alias rule for the bare token "Ali" also fired inside the full name "Fatima Ali", rewriting part of a complete name as if it were a standalone nickname for a different sender. The rule was correct for the query "emails from Ali", which improved by 0.469. The defect was not the rule itself but its lack of context.
+[155] The aggregate result passed every gate. Only the per-query outcome counts, which the protocol requires for every cohort, made the collision visible. This motivated E002b.
+[156] 6 E002b: Context-Aware Alias Suppression
+[157] 6.1 Treatment
+[158] E002b keeps every E002 rule but suppresses an alias rewrite when the matched token is part of a longer span that already forms a known full name. It was preregistered as a new experiment with E002 as its control. Its cohorts were alias_collision (the three queries containing "Fatima Ali"), safe_alias (seven alias queries with no collision risk, which must keep their E002 gains), other_targeted and none. Gates required an NDCG@10 gain on alias_collision with no Recall@50 loss, retention of E002 performance on safe_alias, and the usual ±0.01 guardrails elsewhere. Two diagnostic queries (the two regressions above) also had to be corrected.
+[159] 6.2 Results
+[160] All seven gates passed. Only two queries changed: "emails from Fatima Ali" gained 0.641 NDCG@10 and "rollout from Fatima Ali" gained 0.362, exactly reversing their E002 losses. The third collision query was already correct under E002 and stayed unchanged. On the three-query alias_collision cohort, NDCG@10 rose by 0.334, Precision@10 by 0.367 and Recall@50 by 0.188. Every other query, including all seven safe_alias queries, was unchanged.
+[161] Table 3. Cumulative effect of normalization: E002 and E002b against the E001 baseline, with 95% paired bootstrap intervals (all 200 queries unless noted).
+[162] Comparison
+[163] ΔNDCG@10 [95% CI]
+[164] ΔRecall@50 [95% CI]
+[165] ΔMRR [95% CI]
+[166] E002 − E001
+[167] +0.011 [−0.004, +0.029]
+[168] +0.013 [−0.000, +0.028]
+[169] +0.024 [+0.004, +0.048]
+[170] E002b − E002
+[171] +0.005 [+0.000, +0.013]
+[172] +0.003 [+0.000, +0.008]
+[173] +0.002 [+0.000, +0.007]
+[174] E002b − E001
+[175] +0.016 [+0.004, +0.032]
+[176] +0.016 [+0.004, +0.030]
+[177] +0.026 [+0.006, +0.050]
+[178] E002b − E001, targeted (29)
+[179] +0.110 [+0.031, +0.212]
+[180] +0.107 [+0.033, +0.200]
+[181] +0.178 [+0.051, +0.319]
+[182] Removing the two collisions turns a gain whose interval includes zero into one that excludes it, on all three metrics. De-duplicating the queries gives the same picture: over the 155 unique strings, the E002b minus E001 NDCG@10 change is +0.016. E002b was frozen as the control for all later experiments.
+[183] 7 E003: Field-Aware and Temporal Lexical Retrieval
+[184] 7.1 Coverage audit before design
+[185] Before designing E003, we audited whether the benchmark can measure a field or temporal effect at all. The audit annotated every query for field cues, temporal cues, lexical form of the topic term, and headroom under the E002b control. Its main findings shaped the design:
+[186] Only two fields are testable. Seventy-five queries carry a sender cue ("from X") and 25 an attachment cue. No query mentions recipients or the subject line, so no claim about weighting those fields can be supported.
+[187] The attachment cohort is effectively six queries. One string appears 14 times and another 7 times, so attachment results must also be reported de-duplicated.
+[188] Person queries have almost no headroom. Twenty-two of 25 already score NDCG@10 of 1.0, and their Recall@50 is capped by relevant sets of 50 to 83 emails per sender. Field-aware sender matching should not move this scenario.
+[189] Temporal coverage is a single operator. The 50 temporal queries all use "latest". Range expressions ("last week") and absolute dates are absent and out of scope.
+[190] Recency headroom splits in two. Nine canonical-term recency queries retrieve every relevant email (Recall@50 of 1.0) but order them poorly (NDCG@10 of 0.588), so re-ranking can help them. Sixteen paraphrase-term recency queries retrieve few relevant emails (Recall@50 of 0.230, NDCG@10 of 0.050), so re-ranking cannot.
+[191] The most important finding is that vocabulary mismatch, not field or time handling, dominates the remaining error (Table 4).
+[192] Table 4. E002b control performance by lexical form of the topic term.
+[193] Topic term form
+[194] Queries
+[195] Unique
+[196] NDCG@10
+[197] Recall@50
+[198] MRR
+[199] canonical
+[200] 54
+[201] 43
+[202] 0.931
+[203] 0.874
+[204] 1.000
+[205] none (person or status only)
+[206] 50
+[207] 38
+[208] 0.975
+[209] 0.851
+[210] 1.000
+[211] paraphrase
+[212] 96
+[213] 74
+[214] 0.242
+[215] 0.530
+[216] 0.395
+[217] All 28 queries with NDCG@10 of zero, and 80 of the 83 below 0.5, use a paraphrased topic term. In the topic scenario the split is total: the nine canonical queries all score 1.0 and the sixteen paraphrased ones all score zero. Field weighting and recency re-ranking only re-score terms that already match, so the audit predicts a modest aggregate effect and a null effect on paraphrase-limited queries. That prediction was written into the preregistration.
+[218] 7.2 Treatments
+[219] E003 has three arms, each compared against frozen E002b; all share E002b normalization.
+[220] E003-F (field-aware). Emails are indexed as five fields scored in BM25F style [2], reusing the frozen k1 and b: sender (weight 3.0), subject (2.0), attachment names (2.0), recipients (1.0) and body (1.0). Deterministic cue routing scores a "from" span against the sender field only, and scores "attachment about" topics mainly against attachment names (4.0), then subject (2.0) and body (1.0). Weights were set from principle, not tuned.
+[221] E003-T (temporal). A closed detector recognizes "latest", "newest", "most recent" and "recent" (only "latest" occurs in the benchmark). Matched words are removed from the lexical query. For detected temporal queries only, the top 50 candidates are re-ranked by (1 − λ) · normalized lexical score + λ · recency rank, with λ = 0.30. Recency is rank-based, so there is no decay parameter. Non-temporal queries bypass the arm entirely.
+[222] E003-FT (combined). E003-F produces the candidates and the E003-T re-rank is applied with the same λ. No parameter is reset.
+[223] 7.3 Gates
+[224] A corpus-side validity check (Gate 0) must pass before any arm runs. It confirms that the fields are populated, timestamps are usable and the judgements actually reward recency on temporal queries. An arm whose Gate 0 fails is recorded as not evaluable on this benchmark, not as failed.
+[225] The improvement gates are: for E003-F, a positive NDCG@10 change on the 75 field-cue queries; for E003-T, a detector that fires on exactly the 50 temporal queries with no false positives, identical top-50 lists on all 150 non-temporal queries, and a positive NDCG@10 change on the 25 recency queries; for E003-FT, a positive overall NDCG@10 change with no destructive interference relative to either single arm. Guardrails at ε = 0.01 protect the attachment, person, no-cue and mixed cohorts and the two E002b diagnostic queries. A gate that passes on all queries but fails when de-duplicated is marked fragile, and an arm with a fragile improvement gate cannot be adopted.
+[226] 7.4 Results
+[227] Table 5. E003 arms against the E002b control. [Fill from the E003 comparison output. Report the query-weighted value, the de-duplicated value and the 95% bootstrap interval for each cell.]
+[228] Cohort
+[229] Queries
+[230] E003-F ΔNDCG@10
+[231] E003-T ΔNDCG@10
+[232] E003-FT ΔNDCG@10
+[233] field_only
+[234] 75
+[235] [E003 result]
+[236] [E003 result]
+[237] [E003 result]
+[238] temporal_only
+[239] 25
+[240] [E003 result]
+[241] [E003 result]
+[242] [E003 result]
+[243] field_and_temporal (mixed)
+[244] 25
+[245] [E003 result]
+[246] [E003 result]
+[247] [E003 result]
+[248] neither
+[249] 75
+[250] [E003 result]
+[251] [E003 result]
+[252] [E003 result]
+[253] attachment
+[254] 25
+[255] [E003 result]
+[256] [E003 result]
+[257] [E003 result]
+[258] paraphrase, recall-limited
+[259] 60
+[260] [E003 result]
+[261] [E003 result]
+[262] [E003 result]
+[263] All
+[264] 200
+[265] [E003 result]
+[266] [E003 result]
+[267] [E003 result]
+[268] Table 6. E003 gate outcomes. [Fill PASS, PASS (fragile), FAIL or NOT EVALUABLE for each gate, plus the adoption verdict for each arm.]
+[269] Arm
+[270] Gate 0
+[271] Improvement gates
+[272] Guardrails
+[273] Verdict
+[274] E003-F
+[275] [result]
+[276] F-A: [result]
+[277] F-B to F-G: [result]
+[278] [verdict]
+[279] E003-T
+[280] [result]
+[281] T-0, T-A, T-B: [result]
+[282] T-C to T-E: [result]
+[283] [verdict]
+[284] E003-FT
+[285] [result]
+[286] FT-A: [result]
+[287] FT-B, FT-C: [result]
+[288] [verdict]
+[289] [Write two or three paragraphs here: whether each mechanism prediction held (gains concentrated in the 20 field-ordering and 13 temporal-ordering queries; near-zero change on the paraphrase-limited queries; person Recall@50 unchanged), the λ sensitivity at 0.15 and 0.50 reported as exploratory, and whether the routing ablation shows the gain comes from cue routing or from field weighting alone.]
+[290] 8 Discussion
+[291] Aggregates hide the interesting events. Across E002 and E002b, 191 of 200 queries never changed. The whole story lives in nine queries, two of which moved in the wrong direction. A protocol that reports only the overall mean would have shown a small gain at E002 and a smaller one at E002b and missed both the failure and its fix. Per-cohort gates and outcome counts are cheap to compute and should be standard for lexical changes.
+[292] Guardrails earn their keep on the none cohort. E002's normalizer left all 171 untargeted queries exactly unchanged. That is not guaranteed for query-rewriting rules, and stating the guardrail before the run turns an assumed property into a checked one.
+[293] A coverage audit is a cheap form of power analysis. The E003 audit showed, before any code was written, that two of the five indexed fields are untestable, that one scenario has no headroom, and that most remaining error lies outside the treatment's reach. Writing those limits into the preregistration means a modest or null E003 result is interpretable rather than disappointing, and it points directly at the next experiment: vocabulary mismatch.
+[294] Small, reversible lexical changes are worth testing properly. None of the changes here added measurable latency. In production settings where a lexical stage feeds a costlier ranker, a Recall@50 gain at zero cost is worth having, provided it is real. The interval analysis in Table 3 shows that whether it is real can depend on two queries.
+[295] 9 Limitations
+[296] The benchmark is synthetic. It allows full release and controlled cohorts but cannot capture the diversity of real mailboxes or real query logs. Its topic paraphrases follow a fixed list of ten canonical–paraphrase pairs, which makes vocabulary mismatch easy to measure but may overstate its regularity. With 200 queries, of which 155 are unique and some cohorts have fewer than ten members, several cohort-level effects rest on very few queries, which we report rather than hide. The bootstrap intervals for E001 to E002b were not preregistered. The field weights and λ in E003 were set from principle, and a different principled choice could give a different outcome. Finally, all experiments were designed and run by one author; independent replication on the released code and data would strengthen the conclusions.
+[297] 10 Conclusion
+[298] A chain of small, preregistered lexical experiments on personal email search shows that query normalization helps the queries it targets, that its first version contained a collision failure invisible in aggregate scores, and that a context-aware fix makes the cumulative gain statistically distinguishable from zero. A coverage audit before the field and temporal experiment showed that most remaining error comes from vocabulary mismatch, which neither field weighting nor recency ranking can address. [Add the E003 conclusion.] The protocol of frozen cohorts, explicit guardrails and a coverage audit before each experiment is lightweight and transfers directly to other first-stage retrieval work.
+[299] Data and Code Availability
+[300] The synthetic corpus, queries, judgements, preregistration documents, frozen parameter files and evaluation code will be released with the camera-ready version. [Add the repository link after publication review.]
+[301] References
+[302] [1] S. Robertson and H. Zaragoza. 2009. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3, 4.
+[303] [2] S. Robertson, H. Zaragoza and M. Taylor. 2004. Simple BM25 Extension to Multiple Weighted Fields. In Proceedings of CIKM 2004.
+[304] [3] S. Dumais, E. Cutrell, J. J. Cadiz, G. Jancke, R. Sarin and D. C. Robbins. 2003. Stuff I've Seen: A System for Personal Information Retrieval and Re-Use. In Proceedings of SIGIR 2003.
+[305] [4] D. Carmel, G. Halawi, L. Lewin-Eytan, Y. Maarek and A. Raviv. 2015. Rank by Time or by Relevance? Revisiting Email Search. In Proceedings of CIKM 2015.
+[306] [5] X. Wang, M. Bendersky, D. Metzler and M. Najork. 2016. Learning to Rank with Selection Bias in Personal Search. In Proceedings of SIGIR 2016.
+[307] [6] X. Li and W. B. Croft. 2003. Time-Based Language Models. In Proceedings of CIKM 2003.
+[308] [7] M. Efron and G. Golovchinsky. 2011. Estimation Methods for Ranking Recent Information. In Proceedings of SIGIR 2011.
+[309] [8] T. G. Armstrong, A. Moffat, W. Webber and J. Zobel. 2009. Improvements That Don't Add Up: Ad-Hoc Retrieval Results Since 1998. In Proceedings of CIKM 2009.
+[310] [9] J. Lin et al. 2016. Toward Reproducible Baselines: The Open-Source IR Reproducibility Challenge. In Proceedings of ECIR 2016.
+[311] [10] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. 2018. The Preregistration Revolution. Proceedings of the National Academy of Sciences 115, 11.
+[312] [11] T. Sakai. 2014. Statistical Reform in Information Retrieval? SIGIR Forum 48, 1.
+[313] [12] G. W. Furnas, T. K. Landauer, L. M. Gomez and S. T. Dumais. 1987. The Vocabulary Problem in Human-System Communication. Communications of the ACM 30, 11.
+[314] [13] K. Järvelin and J. Kekäläinen. 2002. Cumulated Gain-Based Evaluation of IR Techniques. ACM Transactions on Information Systems 20, 4.
+[315] [14] M. D. Smucker, J. Allan and B. Carterette. 2007. A Comparison of Statistical Significance Tests for Information Retrieval Evaluation. In Proceedings of CIKM 2007.

@@ -1,0 +1,252 @@
+[0] When Can You Trust Silver Labels? Per-Scenario Agreement Gates and LLM Judges with Shared Analysis
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. Sections 1 to 5 describe a frozen, preregistered audit and judging design; the benchmark figures quoted from the companion lexical study are real. No human labels have been collected yet, so every agreement statistic, silver precision, scenario verdict and token count in Section 6 is a marked placeholder, and no result from a test or smoke run is reported as a finding.
+[3] Abstract
+[4] Silver relevance labels, generated from metadata, make new query types testable within hours, but they encode the generator's own assumptions: a system that wins on them may only have learned to agree with the generator. We describe a preregistered protocol that admits silver labels one scenario at a time, and only after a blind human agreement audit. A scenario is validated when it has at least 30 human-labelled pairs, a binary Cohen's kappa of at least 0.60 against human labels, and a silver precision of at least 0.80. Overall kappa is reported but never gates, because a smoke test showed that a pooled threshold can block a sound scenario on account of an unsound one. The audit is binding: gates on unvalidated scenarios become not evaluable, an audit made for a different query file voids every gate it covers, and failed scenarios are dropped from the next benchmark. We also describe an optional LLM judge that analyses each email once and reuses the analysis across queries; its token saving is measured against a no-sharing baseline in every run, and we show why it is negative when each email is judged only once. [Add one sentence with the U3 audit outcome: which scenarios were validated and which were rejected.] [Add one sentence with the measured token use with and without shared analysis and the LLM-versus-human kappa.]
+[5] Keywords: relevance judgements, silver labels, inter-annotator agreement, Cohen's kappa, LLM judges, evaluation methodology, personal search, email search, preregistration
+[6] 1 Introduction
+[7] A benchmark shapes which improvements a project can see. The companion study to this paper (Paper A) evaluated lexical retrieval on a fully synthetic personal-email benchmark of 2,000 emails and 200 queries in eight scenarios. A coverage audit of that benchmark found that it contained no queries addressed to a recipient, no queries naming a subject line, and no time expression other than "latest". Any mechanism that handles recipients, subjects or date ranges therefore had nothing to be measured against. The natural response is to extend the benchmark, and the cheapest way to label the new queries is to derive relevance from the same metadata that defines them.
+[8] These derived labels are what we call silver labels, to distinguish them from the gold labels that were authored with the original benchmark. They are attractive for exactly the reason they are dangerous. A silver rule such as "relevant if the person appears in the to or cc field" is transparent and reproducible, but it is also a statement of what the system ought to do. A retrieval change that implements the same rule will look excellent when scored against it, even if a person reading the emails would disagree with many of the judgements. The experiment then measures conformity with the label generator rather than usefulness. The preregistration of the date-range experiment says as much: a large gain is expected precisely because the silver labels reward the behaviour being tested, so the result shows correctness more than magnitude.
+[9] The question this paper asks is practical: under what conditions may a silver-labelled scenario be used to accept or reject a retrieval change? Our answer is a per-scenario agreement audit with thresholds frozen before any human label is seen, plus rules that make the audit binding on verdicts and on the next benchmark. A second question concerns LLM judges, whose cost is dominated by the tokens needed to show each document. A judge that analyses each email once and reuses the analysis should be cheaper, but that depends on how often each email is judged, so we treat the saving as a quantity to measure in every run.
+[10] Our contributions are:
+[11] A preregistered silver-label audit with per-scenario thresholds on sample size, chance-corrected agreement and silver precision, together with the argument and test evidence for gating per scenario rather than overall (Section 4).
+[12] Rules that bind the audit to downstream decisions: hash-checked provenance between annotation sheet and query file, automatic not-evaluable status for gates on unvalidated scenarios, a verdict rule that prevents guardrails alone from carrying an adoption, and exclusion of failed scenarios from the next benchmark at finalization (Section 4.5).
+[13] An LLM relevance judge with shared per-email analysis whose token use is logged against a no-sharing baseline, and a break-even analysis showing when sharing helps and when it costs more (Section 5).
+[14] [Add the U3 audit finding and the measured judge cost once the human labels are complete.]
+[15] 2 Related Work
+[16] Assessor agreement and its consequences. Relevance is not a fixed property of a document, and different assessors disagree substantially. Voorhees showed that, despite this, system rankings in test collections are fairly stable across assessors, which is why modest agreement can still support comparative evaluation [1]. Bailey et al. showed that the type of assessor matters: judges with less task or topic expertise produce labels that can change conclusions [2]. Silver labels are, in effect, a further assessor type whose expertise is a rule, and our audit asks the same question these studies asked: are its judgements close enough to a person's for the comparisons we care about?
+[17] Chance-corrected agreement. Cohen's kappa corrects raw agreement for the agreement expected by chance from each rater's label distribution [3], and the weighted variant gives partial credit on ordinal scales [4]. Landis and Koch proposed verbal bands under which values from 0.61 to 0.80 indicate substantial agreement [5]. Artstein and Poesio review the assumptions behind these coefficients and caution against treating the bands as universal [6]. We use the bands only to motivate a threshold that is fixed in advance, and we report the full statistics beside each verdict.
+[18] Automatically generated judgements. Evaluating systems without human judgements has a long history. Soboroff et al. ranked systems using pseudo-judgements sampled from pooled results [7], and Asadi et al. built pseudo test collections from anchor text to train web rankers [8]. Buckley and Voorhees studied how evaluation behaves when judgements are incomplete [9]. These works show that automatically produced or partial judgements can be useful, and also that their usefulness has to be established rather than presumed.
+[19] LLMs as judges. Thomas et al. reported that LLMs can predict searcher preferences with accuracy comparable to human labellers when prompts are designed carefully [10], and Faggioli et al. discussed where LLM relevance judgements might and might not substitute for human ones [11]. Zheng et al. examined LLM judges for open-ended answers and documented systematic biases such as position and verbosity effects [12]. Our judge is a small, inexpensive instance of this idea, measured against the same human labels as the silver rules, and not trusted for future labelling unless it clears a separate agreement threshold.
+[20] Preregistration. Fixing hypotheses and analysis plans before data are seen is a standard defence against flexible analysis [13]. Paper A applied it to retrieval experiments [14]. Here we apply it to the evaluation instrument itself: the thresholds that decide whether a set of labels may be used are frozen before any human label exists.
+[21] 3 Setting: Where the Silver Labels Come From
+[22] 3.1 The gold benchmark
+[23] Benchmark v1 is fully synthetic and holds no real user data. It contains 2,000 generated emails and 200 queries, 25 in each of eight scenarios (person, person_topic, topic, attachment, recency, mixed, thread and status), with graded relevance labels written as part of the generator. Its gaps are documented in Paper A: only 155 of the 200 query strings are unique, the attachment scenario has only six unique strings, and "latest" is the only temporal word. Its labels are gold in the sense that they were authored with the data, not inferred afterwards from metadata.
+[24] 3.2 Silver scenarios in benchmark v2
+[25] The structure and date-range experiment (E005) adds up to 25 queries in each of three scenarios. A recipient query has the form "emails to" a person, and an email is silver-relevant when that person is in the to or cc field; people on more than half of all emails, in effect the mailbox owner, are excluded. A subject query has the form "subject:" plus a subject line; an exact subject match gets grade 2 and an email containing all subject words gets grade 1. A date-range query combines a topic with an expression such as "from last week", "yesterday" or "in" a named month, and an email is silver-relevant when it falls inside the range and contains the topic word in its subject or body. The reference time is the newest email in the corpus, and each query has between 1 and 60 relevant emails.
+[26] Each of these rules is defensible, and each can go wrong. The recipient rule ignores whether a message is substantively about anything the user would want. The subject rule grades partial word overlap generously. The date-range rule depends on literal topic matching and so inherits the vocabulary mismatch that dominates the remaining error in Paper A, where queries using a paraphrase of the topic term average NDCG@10 of 0.242 against 0.931 for canonical wording. None of these risks can be assessed by inspecting the rule alone.
+[27] 3.3 Silver scenarios in benchmark v3
+[28] Benchmark v3, the main benchmark from E009 onward, removes duplicate queries from v1 and adds further silver scenarios: attachment_file queries generated from real attachment names in the synthetic corpus, and two temporal scenarios, temporal_newest ("newest", "most recent") and temporal_oldest ("earliest", "oldest", "first"), in which grade 2 goes to the newest or oldest matching email and each query has at least two matching emails. Every row in v3 carries a label type (gold or silver) and a source (v1, v2 or v3), so gold and silver are never mixed silently, and results are reported for gold only, silver only and both. The v2 scenarios enter v3 only if they pass the audit described next.
+[29] 4 The Silver-Label Audit
+[30] 4.1 Blind sample construction
+[31] For each silver scenario the audit samples eight queries with a fixed seed. For each sampled query it builds a pool of candidate emails from three sources: the top five results of each supplied system run (what the systems actually retrieve), up to three silver-relevant emails that none of the runs retrieved, and up to three randomly chosen emails that the silver rule marks as not relevant. The pool is shuffled, and each (query, email) pair becomes one row of an annotation sheet showing the query, its reference time, the email's date, sender, recipients, subject, attachment names and a body excerpt.
+[32] The sheet never shows the silver grade. The silver grade and the pool source of each pair are written to a separate key file that the labeller does not open while labelling. This is the main protection against anchoring: a labeller who can see the silver grade will tend to agree with it, which would inflate exactly the statistic being measured. The labeller assigns a grade of 0 (not relevant), 1 (partly relevant) or 2 (clearly relevant) to each row. Any value other than 0, 1, 2 or blank is rejected when the sheet is scored.
+[33] When the sheet is created, a manifest records the SHA-256 hash of the query file it was drawn from, the seed and the number of pairs. Every later audit carries that manifest with it, which allows the audit to be matched to the exact query set that experiment gates are computed on.
+[34] The planned first round is about 130 human-labelled pairs. Because pools vary in size, the number of pairs per scenario is not fixed in advance; a scenario that ends up with fewer than 30 labelled pairs is reported as not evaluable rather than validated or rejected, and further queries can be labelled for it before any verdict that depends on it.
+[35] 4.2 Agreement statistics
+[36] For each scenario, and for all pairs pooled, the audit computes binary Cohen's kappa on relevant (grade above 0) against not relevant [3]; quadratically weighted kappa on the full 0, 1, 2 scale [4]; weighted agreement, the mean of one minus half the absolute grade difference; silver precision, the share of silver-relevant pairs that the human also calls relevant; silver recall, the share of human-relevant pairs that silver also marks relevant, within the sample only; and the human-relevant rate, so that kappa can be read beside its base rate.
+[37] Two of these deserve comment. Kappa rather than raw agreement is used because many pairs in a pool are easy negatives; raw agreement would look high even for a rule that is wrong about most of its positives. Silver precision is gated separately because its failure mode is the one that most directly misleads an experiment: a silver positive that a person rejects rewards a system for retrieving the wrong email.
+[38] 4.3 Per-scenario thresholds
+[39] Table 1 lists the thresholds, frozen on 27 November 2026 before any human label was collected. A scenario is validated only if LA-1, LA-3 and LA-4 all pass. If LA-1 fails the scenario is not evaluable; if LA-1 passes and either of the other two fails it is rejected.
+[40] Table 1. Preregistered audit thresholds. LA-1, LA-3 and LA-4 apply to each scenario separately; LA-2 and LJ-1 are reported but do not gate.
+[41] ID
+[42] Statistic
+[43] Requirement
+[44] Role
+[45] LA-1
+[46] Labelled pairs per scenario
+[47] at least 30
+[48] gate (else not evaluable)
+[49] LA-2
+[50] Overall binary kappa, silver vs human
+[51] at least 0.60
+[52] reported only
+[53] LA-3
+[54] Binary kappa per scenario, silver vs human
+[55] at least 0.60
+[56] gate
+[57] LA-4
+[58] Silver precision per scenario
+[59] at least 0.80
+[60] gate
+[61] LJ-1
+[62] Binary kappa, LLM judge vs human
+[63] at least 0.70
+[64] informational
+[65] The kappa threshold of 0.60 corresponds to the lower edge of the band usually described as substantial agreement [5]. The precision threshold of 0.80 means that at most one in five silver positives may be rejected by a person. The minimum of 30 pairs is a floor below which a kappa estimate is too unstable to support a decision. These values were chosen from principle rather than tuned, and different principled values could be argued for; what matters for the protocol is that they were fixed before the data existed.
+[66] 4.4 Why not an overall gate
+[67] The first version of the design gated on overall kappa (LA-2) in addition to the per-scenario thresholds. A smoke test of the audit pipeline exposed the problem: with an overall threshold in place, a scenario whose silver labels agreed well with the human labels was blocked because another scenario's labels agreed poorly. Pooling also has the opposite failure: a large, easy scenario can lift the overall statistic enough to hide a small scenario whose labels are poor.
+[68] Since each silver scenario is produced by its own rule, the rules succeed or fail independently, and the gate should follow the same structure. LA-2 is therefore reported, so that a reader can see the overall level, but it plays no part in any decision. The smoke test used toy labels and is evidence about the gate logic only, not about the quality of any silver rule.
+[69] 4.5 Binding the audit to decisions
+[70] An audit that can be ignored adds little, so its outcome is wired into the experiment verdicts. The gates file for E005 names the audit as a required input for every gate computed on benchmark v2. When gates are evaluated, three rules apply.
+[71] If the audit is missing, or its manifest records a different query-file hash from the one the gates are computed on, every v2 gate is marked not evaluable. This prevents an audit of one version of the query set from being used to license results on another.
+[72] Otherwise, each gate whose cohort covers a scenario that is not validated is marked not evaluable, with the failing scenarios named in its status. Cost gates are exempt, because latency does not depend on labels. A gate whose cohort spans all scenarios is blocked if any covered scenario is unvalidated.
+[73] Finally, the verdict engine was changed for all experiments: if every improvement gate of a component is not evaluable, the verdict is not evaluable, even when its guardrail gates pass. Before this change, a component whose improvement gates had all been blocked could still receive an adoption-candidate verdict from guardrails alone, since passing guardrails only shows that nothing got worse. The same end-to-end test surfaced this.
+[74] For benchmark v3 the audit decides composition. Silver queries in new scenarios are sampled into their own annotation sheet, excluding the v2 scenarios audited for E005, and the v3 builder reads both audits when it finalizes the benchmark. A silver scenario that is not validated is dropped, and the benchmark card lists every dropped scenario. The final v3 file is then frozen by hash, and the pipeline refuses to run an unfrozen v3 outside smoke mode.
+[75] 5 An LLM Judge with Shared Analysis
+[76] 5.1 Design
+[77] The audit's human labels give a reference against which any labeller can be scored, so the same sheet tests whether an LLM judge could take over labelling. The judge works in two steps. In the analysis step, each email is sent once with a prompt asking for a compact JSON analysis: a summary of at most 40 words, the people, topics, dates and attachments it mentions, and a short statement of intent. The analysis is cached by email identifier, so no email is analysed twice. In the judging step, each (query, email) pair is graded on the same 0, 1, 2 scale as the human sheet, from a prompt holding the query, the reference time, the cached analysis and the email's metadata fields, but not the email text. Requests use temperature 0, and a response without a valid grade is recorded as missing.
+[78] Two providers are supported. A deterministic mock provider runs offline and grades by keyword overlap; it exists to test the plumbing and its grades carry no meaning. An OpenAI-compatible provider sends requests to any chat-completions endpoint configured by the user. Only synthetic lab data may be sent to an external endpoint; the code states this rule, and the benchmark contains no real mailbox content.
+[79] 5.2 Token accounting
+[80] For every run the judge records the number of analysis and judging calls and the prompt and completion tokens used, taking the provider's reported usage when available and otherwise estimating one token per four characters and flagging the run as estimated. For each judging call it also computes what the prompt would have cost without sharing, by formatting the same prompt with the full email text in place of the analysis. The baseline total adds the same completion tokens, and the reported saving is one minus the ratio of actual to baseline tokens.
+[81] The baseline is an estimate rather than a second run. Running it would double the cost of every audit, and the quantity of interest is the difference in prompt size, which can be computed exactly up to the tokenizer. The estimate is conservative in one respect, since it assumes the no-sharing judge would produce completions of the same length, and approximate in another, since a provider's tokenizer may count differently from the four-characters rule. We report whether each run's counts were measured or estimated.
+[82] 5.3 When sharing pays off
+[83] Let an email of E tokens be judged m times. Write P for the fixed text of the analysis prompt, A for the length of the analysis the model returns, and J for the judging prompt without any email content. With sharing, the email costs P + E + A tokens for its one analysis call, and then m judging calls of J + A tokens each. Without sharing, it costs m judging calls of J + E tokens. Ignoring the judging completions, which are the same in both arms, sharing saves tokens when
+[84] m (E − A) > P + E + A.
+[85] Two consequences follow. First, when an email is judged only once (m = 1), sharing always costs more, by P + 2A tokens: the analysis is pure overhead. Second, the break-even number of judgements per email falls as emails get longer relative to their analyses. For long emails with compact analyses, two judgements per email can be enough; for short emails, where the analysis is not much shorter than the text, many may be needed.
+[86] The audit sheet is close to the worst case for sharing. Its pools are built per query, so most emails appear for only one query, and the sheet shows a body excerpt of at most 600 characters. Both push m and E down. We therefore expect the measured saving on the audit sample to be small or negative, and we preregister that a negative saving is a legitimate result, not an error. Sharing is designed for labelling a full benchmark, where each email meets many queries; whether it pays off there is a separate measurement, and no saving observed elsewhere is carried over.
+[87] 5.4 What the judge is allowed to decide
+[88] The judge never decides a silver scenario's fate; only the human labels do. Its agreement with the human labels is reported against LJ-1, binary kappa of at least 0.70, a stricter bar than for silver rules because a judge that passes would be used to label future benchmarks with less human checking. LJ-1 is informational in the current preregistration: passing it permits proposing the judge as a labeller for a later benchmark, under its own preregistered audit, and failing it means the judge is not used for labelling.
+[89] 6 Results
+[90] This section is a template. The tables below will be filled from the audit and judge reports once the human labels are complete. No placeholder will be filled from a mock-provider or smoke-test run.
+[91] 6.1 Silver versus human agreement
+[92] Table 2. Silver-versus-human agreement on benchmark v2 scenarios (E005 audit). Status is validated, rejected or not evaluable.
+[93] Scenario
+[94] Pairs
+[95] Kappa (binary)
+[96] Kappa (quadratic)
+[97] Silver precision
+[98] Silver recall
+[99] Status
+[100] recipient
+[101] [n]
+[102] [E005 result]
+[103] [E005 result]
+[104] [E005 result]
+[105] [E005 result]
+[106] [status]
+[107] subject
+[108] [n]
+[109] [E005 result]
+[110] [E005 result]
+[111] [E005 result]
+[112] [E005 result]
+[113] [status]
+[114] date_range
+[115] [n]
+[116] [E005 result]
+[117] [E005 result]
+[118] [E005 result]
+[119] [E005 result]
+[120] [status]
+[121] All (LA-2, reported only)
+[122] [n]
+[123] [E005 result]
+[124] [E005 result]
+[125] [E005 result]
+[126] [E005 result]
+[127] not a gate
+[128] [Add a short interpretation of Table 2: which silver rules held up, and the most common kind of disagreement in any rejected scenario.]
+[129] Table 3. Silver-versus-human agreement on the new benchmark v3 silver scenarios.
+[130] Scenario
+[131] Pairs
+[132] Kappa (binary)
+[133] Silver precision
+[134] Status
+[135] Kept in v3
+[136] attachment_file
+[137] [n]
+[138] [v3 audit result]
+[139] [v3 audit result]
+[140] [status]
+[141] [yes/no]
+[142] temporal_newest
+[143] [n]
+[144] [v3 audit result]
+[145] [v3 audit result]
+[146] [status]
+[147] [yes/no]
+[148] temporal_oldest
+[149] [n]
+[150] [v3 audit result]
+[151] [v3 audit result]
+[152] [status]
+[153] [yes/no]
+[154] [Add the list of scenarios dropped from benchmark v3 at finalization, as recorded on the benchmark card.]
+[155] 6.2 Effect on E005 verdicts
+[156] Table 4. E005 v2 gates and their audit status.
+[157] Gate
+[158] Component
+[159] Scenario
+[160] Audit status
+[161] Gate outcome
+[162] R-A
+[163] field_v2
+[164] recipient
+[165] [status]
+[166] [E005 result]
+[167] R-B
+[168] field_v2
+[169] recipient
+[170] [status]
+[171] [E005 result]
+[172] R-C
+[173] field_v2
+[174] subject
+[175] [status]
+[176] [E005 result]
+[177] R-D
+[178] range_filter
+[179] date_range
+[180] [status]
+[181] [E005 result]
+[182] R-E
+[183] range_filter
+[184] date_range
+[185] [status]
+[186] [E005 result]
+[187] R-F
+[188] range_filter
+[189] date_range
+[190] [status]
+[191] [E005 result]
+[192] [Add the component verdicts for field_v2 and range_filter, and say whether any verdict became not evaluable because of the audit.]
+[193] 6.3 LLM judge agreement and cost
+[194] Table 5. LLM judge versus human labels on the same pairs (LJ-1 is informational).
+[195] Provider and model
+[196] Pairs graded
+[197] Missing grades
+[198] Kappa (binary)
+[199] Kappa (quadratic)
+[200] LJ-1
+[201] [Add provider and model]
+[202] [n]
+[203] [n]
+[204] [U3 judge result]
+[205] [U3 judge result]
+[206] [pass/fail]
+[207] Table 6. Token use of the LLM judge with and without shared analysis on the audit sample.
+[208] Quantity
+[209] Value
+[210] Emails analysed
+[211] [n]
+[212] Judgements made
+[213] [n]
+[214] Mean judgements per email
+[215] [value]
+[216] Total tokens with shared analysis
+[217] [U3 cost result]
+[218] Estimated total tokens without sharing
+[219] [U3 cost result]
+[220] Saving (may be negative)
+[221] [U3 cost result]
+[222] Counts measured or estimated
+[223] [measured/estimated]
+[224] [Add one paragraph comparing the measured saving with the break-even condition in Section 5.3, using the observed mean judgements per email and mean email length.]
+[225] 7 Discussion
+[226] Validate the label source, not the label set. The audit is organised around the rule that produced each scenario's labels, because that is the unit that can be right or wrong. A recipient rule and a date-range rule fail for unrelated reasons, and averaging their agreement produces a number that describes neither. Per-scenario gating keeps that structure visible and lets a project keep the scenarios that earned trust while it repairs or drops the rest.
+[227] Make the audit binding. Most of the protection comes from Section 4.5 rather than from the statistics. The hash check stops an audit of one query file from licensing results on another, an easy accident when a benchmark is regenerated. The not-evaluable status forces a report to say that a gate was not tested instead of reporting a number on unchecked labels. The verdict rule stops guardrails, which only show that nothing got worse, from carrying an adoption alone, and dropping failed scenarios at finalization keeps unchecked labels out of later experiments.
+[228] Blindness and pooling shape what the audit can show. Hiding the silver grade is cheap and removes the most obvious bias. The pool is a compromise: the systems' top results focus effort where it affects evaluation, missed silver positives test the rule where it disagrees with retrieval, and random silver negatives check its negatives cheaply. Because the pool is not a random sample, precision and recall describe the pool, not the collection. Precision is the more trustworthy, since every silver positive in the pool is labelled.
+[229] Measure the saving. The benefit of shared analysis depends on reuse, and reuse depends on how the labelling job is organised. Recording the no-sharing estimate in every run turns a design argument into a checkable number, and the break-even condition in Section 5.3 says in advance where to expect a saving: little or none on a pooled audit sheet with short excerpts, possibly a substantial one on a full benchmark. Neither expectation is a result until measured. [Add one sentence relating this expectation to the measured saving in Table 6.]
+[230] An LLM judge is one more assessor. Scoring the judge against the same human labels as the silver rules puts both automatic labellers on the same footing, and its higher threshold reflects the larger role it would have if adopted. Because the analysis step compresses each email, a judge that fails LJ-1 may be losing information in the analysis rather than the grading; separating the two needs a no-sharing run on the same pairs, left as a follow-up with its own identifier.
+[231] 8 Limitations
+[232] All data are synthetic, so the audit shows whether a silver rule agrees with a person on generated emails, not on a real mailbox. The first round has a single labeller; the preregistration asks for a second person to label 20% of the sheet and for their kappa with the first to be reported if possible. With about 130 pairs planned, some scenarios may not reach 30 pairs and will stay not evaluable until more are labelled. The pool is not a random sample, so silver recall is a within-sample estimate. The thresholds were chosen from principle, and kappa is sensitive to prevalence, which is why the human-relevant rate is reported beside it [6]. The no-sharing token count is an estimate, and mock-provider tokens are always estimated. The judge uses one prompt design and at most one model in the current plan. Finally, one author designed and will run the protocol.
+[233] 9 Conclusion
+[234] Silver labels make new query types testable quickly, but they must not decide experiments on trust. We have described a preregistered protocol that admits them scenario by scenario after a blind human audit, with thresholds on sample size, chance-corrected agreement and precision fixed before any human label existed, and with rules that bind the audit to gates, verdicts and benchmark composition. Per-scenario gating was chosen after a smoke test showed that a pooled threshold lets one bad scenario block a good one. An LLM judge with shared per-email analysis is scored on the same human labels, and its token saving is recorded against a no-sharing baseline in every run, with the explicit expectation that it can be negative when emails are rarely reused. [Add the conclusion from the audit and judge results.]
+[235] Data and Code Availability
+[236] The synthetic corpus, benchmark versions, annotation sheets with their manifests, human labels, audit reports, LLM judge cost reports, preregistration documents and evaluation code will be released with the camera-ready version. Only synthetic data were ever sent to any external model endpoint. [Add the repository link after publication review.]
+[237] References
+[238] [1] E. M. Voorhees. 1998. Variations in Relevance Judgments and the Measurement of Retrieval Effectiveness. In Proceedings of SIGIR 1998.
+[239] [2] P. Bailey, N. Craswell, I. Soboroff, P. Thomas, A. P. de Vries and E. Yilmaz. 2008. Relevance Assessment: Are Judges Exchangeable and Does It Matter? In Proceedings of SIGIR 2008.
+[240] [3] J. Cohen. 1960. A Coefficient of Agreement for Nominal Scales. Educational and Psychological Measurement 20, 1.
+[241] [4] J. Cohen. 1968. Weighted Kappa: Nominal Scale Agreement with Provision for Scaled Disagreement or Partial Credit. Psychological Bulletin 70, 4.
+[242] [5] J. R. Landis and G. G. Koch. 1977. The Measurement of Observer Agreement for Categorical Data. Biometrics 33, 1.
+[243] [6] R. Artstein and M. Poesio. 2008. Inter-Coder Agreement for Computational Linguistics. Computational Linguistics 34, 4.
+[244] [7] I. Soboroff, C. Nicholas and P. Cahan. 2001. Ranking Retrieval Systems without Relevance Judgments. In Proceedings of SIGIR 2001.
+[245] [8] N. Asadi, D. Metzler, T. Elsayed and J. Lin. 2011. Pseudo Test Collections for Learning Web Search Ranking Functions. In Proceedings of SIGIR 2011.
+[246] [9] C. Buckley and E. M. Voorhees. 2004. Retrieval Evaluation with Incomplete Information. In Proceedings of SIGIR 2004.
+[247] [10] P. Thomas, S. Spielman, N. Craswell and B. Mitra. 2024. Large Language Models Can Accurately Predict Searcher Preferences. In Proceedings of SIGIR 2024.
+[248] [11] G. Faggioli, L. Dietz, C. L. A. Clarke, G. Demartini, M. Hagen, C. Hauff, N. Kando, E. Kanoulas, M. Potthast, B. Stein and H. Wachsmuth. 2023. Perspectives on Large Language Models for Relevance Judgment. In Proceedings of ICTIR 2023.
+[249] [12] L. Zheng, W.-L. Chiang, Y. Sheng, S. Zhuang, Z. Wu, Y. Zhuang, Z. Lin, Z. Li, D. Li, E. P. Xing, H. Zhang, J. E. Gonzalez and I. Stoica. 2023. Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. In Advances in Neural Information Processing Systems 36 (Datasets and Benchmarks Track).
+[250] [13] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. 2018. The Preregistration Revolution. Proceedings of the National Academy of Sciences 115, 11.
+[251] [14] A. Sebit. 2026. Preregistered Lexical Baselines for Personal Email Search: What Normalization and Field/Temporal Signals Actually Buy. Working draft (Paper A).

@@ -1,0 +1,24 @@
+experiment: E007
+shared: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\configs\shared_e007.yaml
+output_dir: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e007
+depth: 50
+arms:
+  dense_only:
+    base: frozen_control
+    stages:
+    - type: dense
+      encoder: sentence_transformer
+  treatment:
+    base: frozen_control
+    stages:
+    - type: hybrid_rrf
+      k: 60
+      depth: 100
+      encoder: sentence_transformer
+  exploratory_k20:
+    base: frozen_control
+    stages:
+    - type: hybrid_rrf
+      k: 20
+      depth: 100
+      encoder: sentence_transformer

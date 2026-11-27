@@ -1,0 +1,7 @@
+[
+  {"id": "cache", "title": "Cache latency runbook", "text": "Use a bounded cache to reduce repeated database requests and lower latency."},
+  {"id": "backups", "title": "Database backup procedure", "text": "Create daily snapshots and verify database restore operations."},
+  {"id": "retention", "title": "Document retention policy", "text": "Archive old engineering documents after the retention period."},
+  {"id": "deploy", "title": "Safe deployment checklist", "text": "Review health checks before deployment and prepare a rollback."},
+  {"id": "paging", "title": "On call guide", "text": "Page the incident commander when service availability drops."}
+]

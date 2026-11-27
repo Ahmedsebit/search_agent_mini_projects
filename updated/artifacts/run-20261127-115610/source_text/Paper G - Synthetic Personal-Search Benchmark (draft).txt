@@ -1,0 +1,327 @@
+[0] A Synthetic Personal-Search Benchmark with Validated Temporal and Attachment Scenarios
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. The description of benchmark v1, its per-scenario baseline scores and the coverage audit figures in Sections 3 and 4 are real and come from the project's completed experiments. Benchmark v3 has been designed and its build procedure frozen, but it has not been finalized: every v3 count, every human agreement statistic and every v3 baseline score is a marked placeholder.
+[3] Abstract
+[4] Research on personal email search is hampered by the lack of shareable test collections: real mailboxes cannot be released, and the few public email corpora were not built for the queries people actually issue against their own mail. We describe a fully synthetic personal-search benchmark, built from generated emails with no real user data, and report what an audit of its first version revealed. Version 1 holds 2,000 emails and 200 queries over eight scenarios. A coverage audit found that only 155 of the 200 query strings are unique, that the 25 attachment queries contain just six distinct strings (one repeated 14 times), that every temporal query uses the single word "latest", that no query targets recipients or subject lines, and that 22 of 25 person queries already sit at the maximum achievable Recall@50. The audit also showed that queries using a paraphrased topic term score NDCG@10 of 0.242 under a strong lexical control, against 0.931 for canonical wording. Version 3 keeps the 155 unique gold queries unchanged, adds generated (silver) recipient, subject and date-range scenarios only where a blind human agreement audit passes, and introduces three new silver scenarios for attachment files, newest-item and oldest-item retrieval. Every row states whether its judgements are gold or silver and where it came from, and the final query file is frozen by a SHA-256 hash. [Add one sentence with the final v3 size and the agreement outcome.] We include a datasheet for the collection and argue that a coverage audit with published flaws is a more useful resource than a larger benchmark of unknown validity.
+[5] Keywords: personal search, email search, test collections, synthetic data, benchmark construction, relevance judgements, inter-annotator agreement, temporal retrieval, datasheets
+[6] 1 Introduction
+[7] People search their own mail in ways that web search benchmarks do not represent. They look for a message from a named colleague, the most recent decision on a project, the first email in a long discussion, or a spreadsheet they remember only by its topic. Studying these needs is difficult because the data is private. Early personal information retrieval work relied on logs and field studies inside one organisation [3], and later work on email ranking used proprietary query logs [4]. Public email corpora exist [5], but they come without the query sets and relevance judgements that a test collection requires, and they carry the privacy history of real people.
+[8] A synthetic benchmark avoids both problems. Every email, person and attachment is generated, so the collection can be released in full and its scenarios can be controlled. The price is that its validity has to be shown rather than assumed. A generator can produce duplicates, narrow vocabularies and judgements that reward exactly what the generator encoded. These defects do not announce themselves in aggregate scores; they surface only when someone asks what each query can actually measure.
+[9] This paper is about that question. Our companion lexical study (Paper A) ran a chain of preregistered experiments on version 1 of the benchmark. Before designing a field-aware and temporal experiment, we audited the benchmark's coverage query by query. The audit found that the benchmark could test far less than its scenario labels suggested. Rather than quietly patching it, we froze version 1 for the experiments already designed against it and built a cleaned and extended version 3 with explicit provenance and a human validation step for every generated scenario.
+[10] Our contributions are:
+[11] A fully synthetic personal email search benchmark with eight original scenarios and graded relevance judgements, released together with its generator, so that results can be reproduced and the corpus extended without privacy risk (Section 3).
+[12] A published coverage audit of version 1 that documents its flaws with real numbers: duplicated queries, a collapsed attachment cohort, a single temporal operator, missing field types, capped person queries and a dominant paraphrase effect (Section 4).
+[13] Version 3, built by a two-phase procedure in which generated (silver) scenarios enter the benchmark only after a blind human agreement audit passes per scenario, with gold and silver judgements separated in every row (Section 5).
+[14] Three new silver scenarios that the original benchmark could not test: attachment-file retrieval, newest-item retrieval and oldest-item retrieval with order-sensitive grades (Section 5.3).
+[15] A datasheet covering motivation, composition, collection, intended and out-of-scope uses, and maintenance (Section 7).
+[16] 2 Related Work
+[17] Test collections. The Cranfield paradigm of fixed documents, topics and judgements remains the basis of offline IR evaluation, and its assumptions and pitfalls are well documented [7]. A recurring lesson is that the value of a collection depends on how its topics are constructed and how its judgements are made, not only on its size.
+[18] Email and personal search. Stuff I've Seen framed personal information retrieval as re-finding within one's own data [3]. Carmel et al. showed on real email search logs that combining relevance with recency outperforms ranking by either alone [4], a result that motivates our temporal scenarios. The Enron corpus made a large real email collection public for classification research [5], and the TREC Enterprise track built email search topics over a public mailing list archive [6]. Both used real people's messages; ours uses none.
+[19] Relevance judgement agreement. Assessors disagree, and the question is whether disagreement changes system comparisons. Voorhees found that relative system rankings are fairly stable across assessors even when absolute scores move [8], while Bailey et al. showed that assessor expertise matters [9]. We use Cohen's kappa [10] between generated judgements and a human labeller as the admission test for each silver scenario.
+[20] Documenting datasets. Datasheets for datasets [11] and data statements [12] ask creators to state why a dataset exists, what it contains, how it was made and what it should not be used for. Section 7 follows that structure.
+[21] Vocabulary mismatch. Different people describe the same thing with different words [13]. Our benchmark encodes this deliberately through a fixed set of canonical and paraphrased topic terms, which is what makes the effect measurable and, as Section 8 notes, also what makes it regular.
+[22] 3 Benchmark v1
+[23] 3.1 Corpus and queries
+[24] Version 1 is fully synthetic. A generator produces 2,000 emails, each with a sender, recipients, a subject, a body, attachment names and a timestamp. People, projects and attachments are invented. Mailboxes include near-name entities such as Atlas and Atlassian, Falcon and Falcone, and Orion and OrionX, which create realistic confusions for name matching.
+[25] The query set has 200 queries, 25 in each of eight scenarios: person ("emails from X"), person_topic (a topic from a named sender), topic, attachment ("attachment about …"), recency ("latest …"), mixed (person, topic and recency together), thread and status. Every query has graded relevance judgements, which we call gold because they come from the generator's ground truth about which emails were written for which information need.
+[26] Topic terms were drawn from a fixed lexicon of ten canonical and paraphrased pairs: incident and service disruption, latency and response time, deployment and rollout, authentication and sign-in security, evaluation and quality measurement, budget and spend plan, ranking and result ordering, migration and move-over, design and architecture, and privacy and data protection. The corpus uses the canonical term. A query uses either form, so a query with the paraphrase can only be answered by a system that bridges the vocabulary gap.
+[27] 3.2 Baseline scores
+[28] Table 1 reproduces the per-scenario scores of the BM25 baseline (E001) [1, 2] and the final lexical control (E002b) from Paper A. The E002b control adds context-aware normalization of aliases, initials and hyphenation to the same BM25 retriever.
+[29] Table 1. NDCG@10 and Recall@50 by scenario on benchmark v1 for the E001 baseline and the E002b control (200 queries, 25 per scenario), reproduced from Paper A.
+[30] Scenario
+[31] Unique queries
+[32] E001 NDCG@10
+[33] E001 Recall@50
+[34] E002b NDCG@10
+[35] E002b Recall@50
+[36] status
+[37] 19
+[38] 1.000
+[39] 0.992
+[40] 1.000
+[41] 0.992
+[42] mixed
+[43] 25
+[44] 0.890
+[45] 1.000
+[46] 0.930
+[47] 1.000
+[48] person
+[49] 19
+[50] 0.880
+[51] 0.646
+[52] 0.951
+[53] 0.709
+[54] attachment
+[55] 6
+[56] 0.510
+[57] 1.000
+[58] 0.510
+[59] 1.000
+[60] thread
+[61] 25
+[62] 0.448
+[63] 0.516
+[64] 0.448
+[65] 0.516
+[66] person_topic
+[67] 24
+[68] 0.433
+[69] 0.750
+[70] 0.450
+[71] 0.811
+[72] topic
+[73] 15
+[74] 0.360
+[75] 0.088
+[76] 0.360
+[77] 0.088
+[78] recency
+[79] 22
+[80] 0.243
+[81] 0.507
+[82] 0.243
+[83] 0.507
+[84] All
+[85] 155
+[86] 0.596
+[87] 0.688
+[88] 0.612
+[89] 0.703
+[90] The spread across scenarios is what made v1 useful: status and mixed queries are nearly solved, while topic and recency queries leave large headroom. The same table already hints at the problems discussed next. The attachment row rests on six distinct strings, and the person row's Recall@50 is far from 1.0 for a reason that has nothing to do with ranking quality.
+[91] 4 Auditing v1: What the Benchmark Could Not Measure
+[92] Before the field-aware and temporal experiment (E003) was designed, every v1 query was annotated for field cues, temporal cues, the lexical form of its topic term and its headroom under the E002b control. The audit's purpose was to decide, in advance, which claims the benchmark could support. Its findings are summarized in Table 2 and explained below.
+[93] Table 2. Audited flaws of benchmark v1 and the corresponding change in v3.
+[94] v1 flaw (audit finding)
+[95] Evidence
+[96] v3 change
+[97] Duplicate query strings
+[98] 155 unique strings of 200; 45 exact repeats
+[99] Each unique gold query kept once; removed IDs listed in the benchmark card
+[100] Collapsed attachment cohort
+[101] 25 queries but 6 unique strings; one string repeated 14 times, another 7 times
+[102] New attachment_file scenario of 20 distinct queries from attachment names
+[103] Single temporal operator
+[104] All 50 temporal queries use "latest"; no ranges or dates
+[105] New temporal_newest and temporal_oldest scenarios; validated v2 date-range queries
+[106] Missing field types
+[107] 0 recipient queries, 0 subject queries
+[108] Validated v2 recipient and subject queries
+[109] Person queries at the Recall@50 cap
+[110] 22 of 25 already at the maximum achievable Recall@50
+[111] Documented; person gold queries kept for continuity
+[112] Paraphrase effect dominates
+[113] Paraphrase queries NDCG@10 0.242 against 0.931 canonical
+[114] Lexical form kept as a column; reporting by form recommended
+[115] 4.1 Duplicates and the attachment cohort
+[116] Only 155 of the 200 query strings are unique; 45 are exact repeats of another query. The repeats were kept in v1 for comparability across E001 to E008, and Paper A reports every affected result both query-weighted and de-duplicated. The attachment scenario is the extreme case. Its 25 queries contain six distinct strings: "attachment about Cedar move-over" appears 14 times and "attachment about Cedar migration" 7 times. Any attachment result in v1 is therefore dominated by two queries, and a single change in how either is handled moves the whole cohort.
+[117] 4.2 Fields and time
+[118] Seventy-five queries carry a sender cue ("from X") and 25 an attachment cue. No query mentions a recipient, and none refers to a subject line. A field-weighted retriever can index recipients and subjects, but v1 cannot support any claim about weighting them.
+[119] Temporal coverage is narrower still. Fifty queries (the 25 recency and 25 mixed queries) contain a temporal expression, and every one of them uses "latest". Words such as "newest", "most recent" and "earliest", relative ranges such as "last week" and absolute dates are all absent. The recency scenario also splits cleanly by lexical form. Nine recency queries with a canonical topic term retrieve every relevant email (Recall@50 of 1.0) but order them poorly (NDCG@10 of 0.588), so a recency re-rank can help them. Sixteen with a paraphrased term retrieve few relevant emails (Recall@50 of 0.230, NDCG@10 of 0.050), so no re-rank can. The mixed queries each appear to have a single relevant email, and 21 of 25 already rank it first.
+[120] 4.3 Person queries at the cap
+[121] Twenty-two of 25 person queries already score NDCG@10 of 1.0. Their mean Recall@50 of 0.709 looks like room to improve, but the inferred relevant sets contain 50 to 83 emails per sender, so a top-50 list cannot recover them all. Twenty-two of the 25 person queries are already at the maximum achievable Recall@50, which is 50 divided by the relevant count. Only three alias queries sit below that cap, and those are what query normalization addressed. The person scenario thus measures name resolution, not sender ranking, and a field-aware method should not be expected to move it.
+[122] 4.4 The paraphrase split
+[123] The largest effect in v1 is not a scenario at all. Table 3 groups queries by the form of their topic term.
+[124] Table 3. E002b control performance on benchmark v1 by lexical form of the topic term (from the coverage audit).
+[125] Topic term form
+[126] Queries
+[127] Unique
+[128] NDCG@10
+[129] Recall@50
+[130] MRR
+[131] canonical
+[132] 54
+[133] 43
+[134] 0.931
+[135] 0.874
+[136] 1.000
+[137] none (person or status only)
+[138] 50
+[139] 38
+[140] 0.975
+[141] 0.851
+[142] 1.000
+[143] paraphrase
+[144] 96
+[145] 74
+[146] 0.242
+[147] 0.530
+[148] 0.395
+[149] All 28 queries with NDCG@10 of zero, and 80 of the 83 queries below 0.5, use a paraphrased topic term. In the topic scenario the split is total: the nine canonical queries all score 1.0 and the sixteen paraphrased ones all score zero. This is a designed property, not an accident, and it makes v1 a sharp instrument for vocabulary mismatch. It also means that the scenario labels can mislead: a "topic" or "recency" result on v1 is largely a paraphrase result.
+[150] 4.5 Why v1 was frozen rather than repaired
+[151] Experiments E003 to E008 were preregistered against v1, with cohorts defined from its hashed annotation file. Changing v1 under them would have invalidated those preregistrations and the parity check that confirms the E002b control still reproduces. We therefore left v1 frozen for E003 to E008 and built v3 as a separate benchmark that becomes the main benchmark from E009 onward. The intermediate v2, produced for E005, contributes its recipient, subject and date-range scenarios to v3 under the conditions described next.
+[152] 5 Benchmark v3 Construction
+[153] 5.1 Design rules
+[154] Three rules govern v3. First, gold and silver judgements are never mixed silently. Every row records a qrels_type (gold or silver) and a source (v1, v2 or v3), and results are to be reported on gold only, silver only and all queries. Second, every silver scenario must pass a blind human agreement audit before it can enter the final benchmark. Scenarios that fail are dropped at finalization and listed in the benchmark card. Third, the final query file is frozen by its SHA-256 hash, and the evaluation runner refuses an unfrozen v3 outside smoke testing.
+[155] 5.2 Gold component from v1
+[156] The gold part of v3 is the 155 unique v1 queries with their original judgements, unchanged. De-duplication groups v1 queries by their lower-cased text. A group whose members share identical judgements is collapsed to its first query ID, and the number of collapsed copies is kept in a dup_count column so that query-weighted v1 numbers can still be reconstructed. A group whose members had different judgements would be kept in full and flagged as a conflict; on the frozen v1 there are none, so all 45 duplicate IDs are removed and listed. Each gold row keeps its v1 annotations, including lexical form, topic term and E003 cohort, so the paraphrase analysis of Section 4.4 can be repeated on v3.
+[157] 5.3 Silver components
+[158] Scenarios from v2. Benchmark v2 was generated for E005 with a fixed seed (20261124) and provides up to 25 queries in each of three scenarios. Recipient queries take the form "emails to X", and an email is relevant when X is in its to or cc field; people who appear on more than half of all emails (the mailbox owner) are excluded. Subject queries take the form "subject: …"; an exact subject match receives grade 2 and an email containing all the subject words grade 1. Date-range queries combine a topic with a range such as "last week", "yesterday", "last month", "this month" or a named month, and an email is relevant when it falls inside the range and contains the topic word. Ranges are resolved against the newest email in the corpus, never the wall clock. Each query must have between 1 and 60 relevant emails. These scenarios enter v3 only if their own E005 agreement audit marked them validated.
+[159] attachment_file. Candidate queries are built from the attachment names in the corpus. Each attachment file name is split into a stem and an extension; stems of one to four non-numeric words are kept. Half of the candidates, chosen at random with the fixed seed, use a typed form ("spreadsheet about …", "deck about …", "document about …" or "pdf about …", mapped from the file extension), and the rest use the untyped form "attachment about …". An email is relevant when one of its attachment names contains every word of the stem. In the typed form, attachments of the requested type receive grade 2 and other types grade 1; in the untyped form every match receives grade 2. Queries must be distinct and have between 1 and 60 relevant emails, and 20 are drawn.
+[160] temporal_newest and temporal_oldest. Candidates pair one of the ten canonical topic terms with a sender whose name has at least two words, giving queries such as "most recent budget from X" or "earliest migration from X". Newest queries use "newest" or "most recent"; oldest queries use "earliest", "oldest" or "first". An email is relevant when it was sent by that person and contains the topic word in its subject or body. The newest (or oldest) matching email receives grade 2 and every other match grade 1, with ties broken by document ID. Each query must have at least two relevant emails, so that the order of results matters, and at most 60. Twenty queries are drawn for each direction. A temporal_direction column records newest or oldest for every row with a temporal operator, including the original "latest" gold queries.
+[161] 5.4 Row schema
+[162] Every v3 query row carries the same columns: query_id, query, scenario, qrels_type, source, source_query_id, dup_count, lexical_form, topic_term, temporal_explicit, temporal_operator, temporal_direction, field cue flags for sender, recipient, subject and attachment, e003_cohort, e002b_diagnostic, reference_time and n_relevant. Field and temporal cues are recomputed from the query text by one rule set for all sources, so cue coverage can be compared directly across gold and silver rows. Judgements are stored separately as query, document and grade triples.
+[163] 5.5 Two-phase build and freezing
+[164] The build runs twice. The draft phase writes a draft query file, draft judgements and a draft card that is marked as not usable for gates. A blind labelling sheet is then drawn from the new silver scenarios only (the v2 scenarios have their own audit from E005). For each scenario the sheet samples eight queries with the fixed seed and pools candidate emails for each: the top results of any supplied system runs, up to three silver-relevant emails, and three random emails that the silver judgements call non-relevant. The sheet shows the query and the full email (date, sender, recipients, subject, attachment names and a body excerpt) but never the silver grade, which is kept in a separate key file. The labeller assigns each pair 0 (not relevant), 1 (partly relevant) or 2 (clearly relevant).
+[165] The agreement step compares human and silver labels per scenario, collapsing grades to relevant versus not relevant. A scenario is validated only if three conditions hold: at least 30 labelled pairs, Cohen's kappa of at least 0.60 between silver and human labels, and silver precision of at least 0.80, meaning that a person agrees with at least 80% of the pairs the silver labels call relevant. Each scenario is judged on its own, so a weak scenario does not block a strong one.
+[166] The finalize phase reads the validated scenario lists from both audits, keeps every gold row and every silver row whose scenario is validated, drops the rest, and writes the final query file, judgements and card. The card lists the validated and dropped scenarios, cue coverage, temporal operator counts and the SHA-256 hash of the final query file. That hash is then recorded in the shared experiment configuration, which is what freezes v3.
+[167] 5.6 Role in the experiment programme
+[168] Experiments E003 to E008 stay on v1. From E009 onward, v3 is the main benchmark. Before E009, the frozen control as it stands after E008 is run once on v3; that run serves both as E009's retrieval stage and as the reference for every later experiment on v3.
+[169] 6 v3 Composition and Validation Results
+[170] This section will report the finalized benchmark. None of these numbers exist yet, and the tables are reserved.
+[171] Table 4. Composition of benchmark v3 after finalization. [Fill from the final benchmark card.]
+[172] Scenario
+[173] Qrels type
+[174] Source
+[175] Queries
+[176] Mean relevant per query
+[177] v1 scenarios (8)
+[178] gold
+[179] v1
+[180] 155
+[181] [v3 card value]
+[182] recipient
+[183] silver
+[184] v2
+[185] [v3 count, or dropped]
+[186] [v3 card value]
+[187] subject
+[188] silver
+[189] v2
+[190] [v3 count, or dropped]
+[191] [v3 card value]
+[192] date_range
+[193] silver
+[194] v2
+[195] [v3 count, or dropped]
+[196] [v3 card value]
+[197] attachment_file
+[198] silver
+[199] v3
+[200] [v3 count, or dropped]
+[201] [v3 card value]
+[202] temporal_newest
+[203] silver
+[204] v3
+[205] [v3 count, or dropped]
+[206] [v3 card value]
+[207] temporal_oldest
+[208] silver
+[209] v3
+[210] [v3 count, or dropped]
+[211] [v3 card value]
+[212] All
+[213] mixed
+[214] all
+[215] [v3 total]
+[216] [v3 card value]
+[217] Table 5. Human agreement audit per silver scenario. Thresholds: at least 30 pairs, kappa of at least 0.60, silver precision of at least 0.80. [Fill from both label audit reports.]
+[218] Scenario
+[219] Labelled pairs
+[220] Cohen's kappa
+[221] Silver precision
+[222] Verdict
+[223] recipient
+[224] [n pairs]
+[225] [kappa]
+[226] [precision]
+[227] [VALIDATED or dropped]
+[228] subject
+[229] [n pairs]
+[230] [kappa]
+[231] [precision]
+[232] [VALIDATED or dropped]
+[233] date_range
+[234] [n pairs]
+[235] [kappa]
+[236] [precision]
+[237] [VALIDATED or dropped]
+[238] attachment_file
+[239] [n pairs]
+[240] [kappa]
+[241] [precision]
+[242] [VALIDATED or dropped]
+[243] temporal_newest
+[244] [n pairs]
+[245] [kappa]
+[246] [precision]
+[247] [VALIDATED or dropped]
+[248] temporal_oldest
+[249] [n pairs]
+[250] [kappa]
+[251] [precision]
+[252] [VALIDATED or dropped]
+[253] [Add the overall kappa across all scenarios, reported for information only, and the second-labeller kappa if a second person labels at least 20% of the sheet.]
+[254] Table 6. Control baseline on v3 (the frozen post-E008 control), reported on gold only, silver only and all queries. [Fill from the E009 re-baseline run.]
+[255] Subset
+[256] Queries
+[257] NDCG@10
+[258] Recall@50
+[259] MRR
+[260] Gold only
+[261] 155
+[262] [E009 control result]
+[263] [E009 control result]
+[264] [E009 control result]
+[265] Silver only
+[266] [v3 silver count]
+[267] [E009 control result]
+[268] [E009 control result]
+[269] [E009 control result]
+[270] All
+[271] [v3 total]
+[272] [E009 control result]
+[273] [E009 control result]
+[274] [E009 control result]
+[275] temporal_newest
+[276] [v3 count]
+[277] [E009 control result]
+[278] [E009 control result]
+[279] [E009 control result]
+[280] temporal_oldest
+[281] [v3 count]
+[282] [E009 control result]
+[283] [E009 control result]
+[284] [E009 control result]
+[285] attachment_file
+[286] [v3 count]
+[287] [E009 control result]
+[288] [E009 control result]
+[289] [E009 control result]
+[290] [Write one or two paragraphs here: which scenarios were dropped and why, and whether the temporal_oldest scenario exposes the expected gap described in Section 8.]
+[291] 7 Datasheet
+[292] Motivation. The benchmark exists to make personal email search research reproducible without exposing anyone's mail. It was created for a single-author research programme of preregistered retrieval experiments, and v3 was built specifically to fix the measurement gaps that the v1 audit documented. [Add funding or support statement, if any, after publication review.]
+[293] Composition. The corpus is 2,000 generated emails with sender, recipients, subject, body, attachment names and timestamp. Benchmark v1 has 200 queries (155 unique) in eight scenarios with gold graded judgements. Benchmark v3 has the 155 unique gold queries plus [v3 silver count] silver queries in [number of validated silver scenarios] validated scenarios, for [v3 total] queries in all. Every person, organisation, project and attachment is invented. The collection contains no real user data, no personal information about real individuals and no text taken from real mailboxes. Gold and silver rows are distinguished by a column, not by separate files, so a user cannot accidentally mix them without seeing it.
+[294] Collection process. Emails and v1 queries were produced by a generator with fixed seeds. Gold judgements come from the generator's knowledge of which emails were written for which need. Silver judgements are computed from email metadata: sender, recipients, subject words, attachment names, topic words and timestamps. One human labeller, working blind to the silver grades, labelled a sample of query and email pairs for each silver scenario. The labeller is the author. No crowd workers were used and no personal data was collected from the labeller.
+[295] Preprocessing. v1 duplicates were removed only where duplicates shared identical judgements. Silver scenarios that failed the agreement audit were removed at finalization. Query text is otherwise unchanged from the generator.
+[296] Intended uses. Offline evaluation of first-stage and re-ranking methods for personal email search, especially field-aware retrieval, temporal ordering, attachment retrieval and robustness to paraphrased topic terms; teaching and reproducing preregistered evaluation; and studying the agreement between metadata-derived and human relevance labels.
+[297] Out-of-scope uses. The benchmark should not be used to estimate how a system will perform on real mailboxes, to make claims about real users' behaviour, or as training data for systems that will be evaluated on it. It should not be used to compare systems on recipient, subject, date-range or new temporal and attachment scenarios that were dropped at finalization. Because its paraphrases come from a fixed ten-pair lexicon, a method that learns that lexicon will close the paraphrase gap by construction, and such a result says nothing about general vocabulary mismatch. Silver-only results should not be reported as if they rested on gold judgements.
+[298] Distribution. [Add the release venue, archive identifier and release date after publication review.] [Add the licence for data and code; a permissive data licence and an open-source code licence are intended, subject to review.]
+[299] Maintenance. The benchmark is maintained by the author. Each frozen version is identified by the SHA-256 hash of its query file, and that hash is the version identity that experiments cite. Any change after freezing creates a new benchmark version with its own card; frozen versions are never edited. Errata will be listed in the release repository. [Add the contact address and issue tracker after publication review.]
+[300] 8 Discussion
+[301] Publishing the flaws is part of the resource. The v1 audit is the most useful thing this paper offers. Without it, a reader would see eight scenarios of 25 queries and assume eight independent measurements of comparable weight. In fact the attachment scenario is two queries in practice, the person scenario is capped by the evaluation depth, and most low scores in three scenarios come from one designed vocabulary effect. These are not exotic failures. Any generated benchmark can drift into them, and a per-query coverage audit catches them cheaply before an experiment is designed around a measurement that does not exist.
+[302] Silver labels need an admission test, not a disclaimer. Generated judgements are attractive because they scale, but they reward exactly the behaviour that generated them. A date-range query whose silver relevance is "inside the range and contains the topic word" will reward a date filter almost by definition. The agreement audit does not remove that circularity, but it does test whether a person reading the email agrees that it answers the query. Making the audit a hard gate per scenario, rather than a reported statistic, means that a scenario either earns its place or leaves.
+[303] Order-sensitive temporal grades. The temporal_newest and temporal_oldest scenarios require at least two relevant emails and give grade 2 only to the extreme-date one, so NDCG rewards putting that email first. This makes them a direct test of the behaviour that v1's "latest" queries could measure only for nine canonical-term queries. The oldest direction matters in its own right. The temporal operator detector frozen for E003 recognizes "latest", "newest", "most recent" and "recent" but not "earliest", "oldest" or "first". The temporal_oldest scenario is expected to expose that gap rather than reward it, which is exactly the kind of finding a benchmark should be able to produce.
+[304] Continuity over convenience. Keeping v1 frozen for E003 to E008 costs a second benchmark version, but it keeps every earlier preregistration valid. Carrying the dup_count and v1 source IDs into v3 also lets anyone map v3 gold results back to v1 numbers.
+[305] 9 Limitations
+[306] The corpus is synthetic. It can be released and controlled, but it cannot represent the diversity of real mailboxes, real writing or real query logs, and conclusions drawn on it need confirmation on real data under appropriate privacy safeguards. The paraphrase effect follows a fixed ten-pair lexicon and is therefore more regular than real vocabulary mismatch.
+[307] Silver judgements are metadata-derived and topic matching is literal, so an email that discusses a topic without using its exact word is judged non-relevant. The agreement audit uses one labeller, the author, who also designed the generator; a second labeller on at least 20% of the sheet would strengthen it. The audit collapses grades to relevant versus not relevant, so it does not check whether the grade 2 assignment to the newest or oldest email matches human judgement; that assignment is deterministic from timestamps. When the labelling sheet is drawn without system runs, its pool contains only silver-relevant and random non-relevant emails, which makes the task easier than labelling hard negatives and may flatter kappa. With eight queries per scenario, the audit also rests on a small number of queries.
+[308] The word "first" is read as "oldest". A query such as "first draft of …" would be misread, although the generator never produces one. Finally, each new silver scenario has at most 20 queries, so scenario-level effects will carry wide intervals and should be reported with them.
+[309] 10 Conclusion
+[310] A synthetic benchmark is only as useful as what its queries can actually measure. Auditing version 1 of our personal email search benchmark showed that it measured sender and attachment-name matching, a single temporal operator and, above all, vocabulary mismatch, while its duplicate queries and capped person scenario made some cohorts look larger and more informative than they were. Version 3 keeps the gold queries intact, adds recipient, subject, date-range, attachment-file and two-direction temporal scenarios, and admits each generated scenario only after a blind human agreement check. Gold and silver are labelled in every row, and the release is frozen by hash. [Add the final v3 size, the number of validated scenarios and one sentence on the E009 re-baseline.] We hope the combination of an open generator, a published audit and per-scenario validation makes the benchmark a dependable starting point for personal search research that cannot use real mail.
+[311] Data and Code Availability
+[312] The synthetic corpus, the v1 and v3 query files and judgements, the benchmark cards with their SHA-256 hashes, the label sheets and agreement reports, the generator, the build and labelling scripts, and the coverage audit will be released together. The release contains no real user data. [Add the repository link and archive identifier after publication review.] [Add the data and code licences after publication review.]
+[313] References
+[314] [1] S. Robertson and H. Zaragoza. 2009. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3, 4.
+[315] [2] S. Robertson, H. Zaragoza and M. Taylor. 2004. Simple BM25 Extension to Multiple Weighted Fields. In Proceedings of CIKM 2004.
+[316] [3] S. Dumais, E. Cutrell, J. J. Cadiz, G. Jancke, R. Sarin and D. C. Robbins. 2003. Stuff I've Seen: A System for Personal Information Retrieval and Re-Use. In Proceedings of SIGIR 2003.
+[317] [4] D. Carmel, G. Halawi, L. Lewin-Eytan, Y. Maarek and A. Raviv. 2015. Rank by Time or by Relevance? Revisiting Email Search. In Proceedings of CIKM 2015.
+[318] [5] B. Klimt and Y. Yang. 2004. The Enron Corpus: A New Dataset for Email Classification Research. In Proceedings of ECML 2004.
+[319] [6] N. Craswell, A. P. de Vries and I. Soboroff. 2005. Overview of the TREC-2005 Enterprise Track. In Proceedings of TREC 2005.
+[320] [7] M. Sanderson. 2010. Test Collection Based Evaluation of Information Retrieval Systems. Foundations and Trends in Information Retrieval 4, 4.
+[321] [8] E. M. Voorhees. 2000. Variations in Relevance Judgments and the Measurement of Retrieval Effectiveness. Information Processing and Management 36, 5.
+[322] [9] P. Bailey, N. Craswell, I. Soboroff, P. Thomas, A. P. de Vries and E. Yilmaz. 2008. Relevance Assessment: Are Judges Exchangeable and Does It Matter? In Proceedings of SIGIR 2008.
+[323] [10] J. Cohen. 1960. A Coefficient of Agreement for Nominal Scales. Educational and Psychological Measurement 20, 1.
+[324] [11] T. Gebru, J. Morgenstern, B. Vecchione, J. W. Vaughan, H. Wallach, H. Daumé III and K. Crawford. 2021. Datasheets for Datasets. Communications of the ACM 64, 12.
+[325] [12] E. M. Bender and B. Friedman. 2018. Data Statements for Natural Language Processing: Toward Mitigating System Bias and Enabling Better Science. Transactions of the Association for Computational Linguistics 6.
+[326] [13] G. W. Furnas, T. K. Landauer, L. M. Gomez and S. T. Dumais. 1987. The Vocabulary Problem in Human-System Communication. Communications of the ACM 30, 11.

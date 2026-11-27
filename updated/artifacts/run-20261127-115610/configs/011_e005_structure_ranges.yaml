@@ -1,0 +1,12 @@
+experiment: E005
+shared: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\configs\shared_e005.yaml
+output_dir: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e005
+depth: 50
+arms:
+  treatment:
+    base: frozen_control
+    stages:
+    - type: field_v2
+    - type: range_filter
+      reference_time: corpus_max
+      depth: 1000

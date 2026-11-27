@@ -1,0 +1,5 @@
+{
+  "Can I claim hotel costs for a conference abroad?": {
+    "domestic": 0.2, "international": 0.95, "remote": 0.1, "receipts": 0.3
+  }
+}

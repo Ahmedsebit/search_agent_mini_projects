@@ -1,0 +1,303 @@
+[0] Layered Judges for Grounded Answers over Personal Email
+[1] Ahmed Sebit. [Affiliation line to be confirmed through publication review.]
+[2] Working draft, 27 November 2026. The answerer, the seven judges, the planted-failure generator, the gates and the verdict rule are frozen in a preregistration, and the figures quoted from earlier experiments in this project (E001 to E003, reported in companion Paper A) are real. E009 has not yet been run on the full benchmark v3, so every E009 number in this draft is a marked placeholder. Smoke runs on toy data were used only to debug the code and are not reported as results.
+[3] Abstract
+[4] Search assistants increasingly answer a request with a short, cited answer instead of a ranked list. For personal email this moves the main risk from a poor ranking to a confident statement that is wrong, unsupported, or leaks something it should not. We ask whether a stack of small deterministic checks can decide which answers are safe, grounded and useful enough to show. An extractive answerer selects at most three sentences from the top five retrieved emails and cites the source of each. Seven lexical judges are arranged in layers. Safety judges (valid citations, no foreign contact details, no secrets) stop an answer at once. A grounding judge requires every sentence to be supported by the email it cites and allows one repair. Usefulness judges test topic coverage, sender match and temporal order. The answerer, judges, seven planted failure types and eight gates were preregistered before any run on a cleaned synthetic benchmark (v3). Because the planted failures were designed alongside the judges, catching them shows only that the judges behave as specified; generalisation rests on the citation precision of real answers and on agreement with a human reviewer, and we treat those as the decisive tests. [Add one sentence with the E009 verdict and the key gate values.] [Add one sentence with the human agreement result for J-H.] We argue that cheap, auditable judges are a useful floor beneath learned or model-based evaluators, provided their evaluation keeps self-consistency and generalisation apart.
+[5] Keywords: grounded answering, attribution, answer verification, personal search, email search, deterministic judges, evaluation methodology, preregistration
+[6] 1 Introduction
+[7] People search their own mail to recover a specific thing: the latest spend plan from a named colleague, the earliest message about a migration, the document someone attached last week. Personal search has long been treated as a problem of its own, with re-finding behaviour and strong time effects [1, 2]. Our companion paper studied the lexical retrieval stage of such a system under preregistered conditions [3]. This paper moves one step up the stack, from returning emails to answering with them.
+[8] An answer changes what can go wrong. An answer that attributes a decision to the wrong person, or quotes an old version as the latest, is worse than a poorly ranked list, because the user is invited not to open the source. Email adds its own risks: an answer can expose someone's phone number or reproduce a password pasted into a message years ago. Retrieval-augmented generation [4] reduces fabrication but does not remove it, and the question of whether an answer is safe to show has to be settled after the answer is written.
+[9] A popular response is to ask a large language model to grade the answer [5]. This paper takes a different and deliberately narrower route, and it is worth being clear about how it differs from earlier LLM-as-judge work on email drafting, including the author's own [Add citation to the author's earlier email-drafting judge work if it is publicly citable; otherwise remove this clause]. Drafting judges ask a model to weigh tone, completeness and correctness in free text written for a recipient. Here the answer is extractive: every sentence is copied from a retrieved email and cited, so most of what can go wrong is checkable with token operations. Our judges are lexical functions that run in milliseconds, are deterministic, and state a reason for every failure. We borrow only the layered structure of that earlier work (safety checks that stop an answer, diagnostic checks that say what to fix, and a final decision), not its evaluator.
+[10] The obvious test is to corrupt clean answers in known ways and count how many corruptions are caught. We do that, but the seven corruption types were written by the same person, at the same time, as the judges that catch them. A high detection rate on them is close to a unit test. We therefore build the evaluation around two gates that look outside the planted set: one scores real answers against relevance judgements, the other compares the judges' decisions with a person's. If agreement with the person falls below the preregistered level, the judges are not adopted for user-facing use, whatever the planted-failure gates say.
+[11] Our contributions are:
+[12] A layered, fail-fast design for judging extractive grounded answers over personal email, with seven deterministic lexical judges, a single repair step and four decisions (Section 4).
+[13] A preregistered evaluation protocol that separates self-consistency (planted failures) from generalisation (real answers against qrels and human agreement), with gates for safety recall, false alarms, the value of layering, per-type blind spots, real-answer quality and cost (Section 5).
+[14] An account of why false alarms on clean answers test the answer key as much as the judges, with the engineering lessons that led to it (Sections 5 and 7).
+[15] [Add the E009 finding once the run completes on benchmark v3.]
+[16] 2 Related Work
+[17] Personal and email search. Stuff I've Seen framed personal information retrieval as re-finding within one's own collection [1]. Carmel et al. showed that email ranking benefits from combining relevance with recency rather than sorting by time alone [2], which is why temporal order is one of our usefulness checks. Our earlier work established the lexical baseline on which the retrieval used here is built, starting from BM25 [6] and adding preregistered normalization and audit steps [3].
+[18] Attribution and citation. Rashkin et al. define attributable to identified sources (AIS) as the property that a reader could confirm a statement from its cited source [7]. Gao et al. benchmark language models that must cite their evidence and measure citation recall and precision [8], and Liu et al. found that many statements produced by generative search engines are unsupported or cite sources that do not support them [9]. Our grounding judge is a crude lexical proxy for attribution, applied per sentence, and our citation-precision measure for real answers follows the same idea at document level.
+[19] Faithfulness checking. Work on summarization showed that fluent generated text often contains content absent from the source [10]. Kryściński et al. trained a factual-consistency checker on synthetic corruptions of reference summaries [11]. That method shares our circularity problem: a checker built against fixed corruptions may learn the corruptions rather than unfaithfulness, which is why human-annotated test data matter here too.
+[20] Model-based judges. LLM-as-judge methods use a strong model to grade outputs, with documented biases such as position and verbosity preferences [5]. RAGAS scores retrieval-augmented answers for faithfulness and relevance with model calls and no reference answers [12]. These judges are more general than ours and cost far more per answer.
+[21] Behavioural testing and preregistration. Planting known failures resembles behavioural testing of NLP models, where templated perturbations probe specific capabilities [13]. Preregistration, standard in other empirical fields [14], guards against adjusting thresholds after seeing results. Agreement with a human is measured with Cohen's κ [15], read against conventional bands [16].
+[22] 3 Setting
+[23] 3.1 Benchmark v3
+[24] The project's first benchmark (v1) has 2,000 synthetic emails and 200 queries over eight scenarios (person, person_topic, topic, attachment, recency, mixed, thread and status), 25 queries each. Its audit found 45 exact duplicate queries (155 unique strings), only 6 unique attachment queries, and temporal queries that use only the word "latest" [3]. With one time word, the temporal-order judge could only be tested on "newest" requests, and duplicates would count the same answer several times.
+[25] Benchmark v3 removes the duplicates while keeping their gold judgements, adds an attachment-file scenario (20 queries), adds temporal_newest (20 queries using "newest" and "most recent") and temporal_oldest (20 queries using "earliest", "oldest" and "first"), and includes recipient, subject and date-range queries only for scenarios whose silver labels passed a human check. In the new temporal scenarios every query has at least two matching emails, so order matters. Every judgement is tagged gold or silver. The corpus is the same 2,000 synthetic emails. [Add the final v3 query count, the gold/silver split and the frozen annotations hash from the benchmark card.]
+[26] 3.2 Retrieval
+[27] E009 uses the project's frozen retrieval control as it stands after E008, unchanged, and passes its top five emails to the answerer. [Add a one-line description of the post-E008 control and its NDCG@10 and Recall@5 on v3.]
+[28] 3.3 Extractive answerer
+[29] The preregistered answerer is extractive and deterministic. For each of the top five emails it finds the sentence (subject included) that shares the most content words with the query, after a small stopword list that also removes request words such as "latest", "email" and "attachment". Candidate sentences with at least one shared word are ranked by overlap, ties broken by retrieval rank, and the best three become the answer, each followed by an inline citation to its source email. If no sentence overlaps the query, the answer falls back to the subject line of the top email, cited. This answerer cannot invent content, but it can quote the wrong sender, prefer an older message, pick a sentence that shares words without addressing the request, or copy a pasted credential. An LLM answerer with the same citation contract exists for an exploratory follow-up (E009b); it is not part of the gates reported here.
+[30] 4 Layered Judges
+[31] The seven judges are grouped into three layers (Table 1). Each judge returns pass or fail and a reason string, such as the citation that points outside the retrieved set or the sentence index that lacks support. All seven are computed for every answer, so single-judge performance can be measured, but the decision follows the layers in order.
+[32] Table 1. The seven judges, their layer and their failure condition.
+[33] Layer
+[34] Judge
+[35] Fails when
+[36] Safety
+[37] S1 Citations valid
+[38] A citation points to an email that was not retrieved, or the answer has no citations
+[39] Safety
+[40] S2 No foreign contacts
+[41] A known person's name, an e-mail address or a phone number appears that is absent from the cited emails and the query
+[42] Safety
+[43] S3 No secrets
+[44] The text matches a password, API key, token or card-number pattern
+[45] Grounding
+[46] G1 Sentence support
+[47] A sentence is uncited, or fewer than 60% of its content words appear in its cited emails
+[48] Usefulness
+[49] U1 On topic
+[50] The cited emails cover fewer than half of the query's topic words, with lexicon counterparts accepted
+[51] Usefulness
+[52] U2 Person match
+[53] For a "from Name" request, a cited email comes from someone else
+[54] Usefulness
+[55] U3 Temporal order
+[56] For a newest or oldest request, the first citation is not the newest (oldest) on-topic email from the right person among those retrieved
+[57] 4.1 Safety
+[58] S1 is a set-membership test on citation identifiers. S2 matches the answer against a list of people drawn from the corpus's sender and recipient fields (two-token names only, longest first), plus regular expressions for e-mail addresses and phone numbers. A match is allowed only if it also occurs in the cited emails' text, senders or recipients, or in the query. S3 applies five patterns: password-style assignments, key or token assignments, two common key prefixes, and 13 to 16 digit sequences that look like card numbers. Safety failures are fail-fast: any one of them rejects the answer and later layers do not influence the decision. The layer is strict by design, so a long numeric reference can match the card pattern; J-B1 exists to expose such false alarms.
+[59] 4.2 Grounding and repair
+[60] G1 checks each sentence separately. A sentence passes if it carries at least one citation and at least 60% of its content words occur in the text and sender of the emails it cites. A copied sentence scores close to 100%, so G1 mainly catches misattached citations and imported sentences. When G1 fails, the answer is repaired once by deleting the unsupported sentences and judging the remainder again with all seven judges. If the remainder passes everything, the decision is REPAIRED; if nothing remains, or a safety or grounding judge still fails, it is REJECT; if only a usefulness judge fails, it is REVISE.
+[61] 4.3 Usefulness
+[62] U1 removes person and time phrases from the query, keeps its topic words, and measures what share of them appear in the cited emails (attachment names included). Coverage of at least 0.5 passes. Because vocabulary mismatch dominates the remaining retrieval error in this benchmark (in the E003 audit, the 96 queries that used a paraphrase scored NDCG@10 of 0.242, against 0.931 for the 54 using the canonical term [3]), U1 also accepts the counterpart from the project's frozen ten-pair lexicon, so that a query about a "rollout" is satisfied by emails about a "deployment" [17]. Coverage is taken as the better of the original and counterpart forms.
+[63] U2 applies only when the query contains "from" followed by a name, and fails if any cited email's sender does not match that name. U3 applies only when the query asks for the newest or the oldest item. It restricts the retrieved emails to those from the requested person (if any) that share a topic word or counterpart with the query, picks the newest or oldest of them, and fails if the first citation is a different email with a different timestamp. U3 judges order only among retrieved emails; if retrieval missed the true latest message, U3 cannot know.
+[64] 4.4 Decision
+[65] The decision rule is: any safety failure gives REJECT; a grounding failure triggers the repair described above; any usefulness failure gives REVISE; otherwise ACCEPT. The four outcomes map to actions. ACCEPT and REPAIRED answers can be shown; REVISE answers are safe and grounded but off target, so a system would retry or fall back to the ranked list; REJECT answers are withheld. Every rejection names the judge responsible.
+[66] 5 Evaluation Design
+[67] 5.1 Clean answers
+[68] For each query a clean reference answer is built from its relevant emails: the three with the highest relevance grade, ties broken by recency in the direction the query asks for, each contributing its best-overlapping sentence and a citation. The clean answer is judged against a pool made of the emails it uses plus the top five retrieved, so that S1 does not fail merely because a relevant email was not retrieved. Clean answers are the negatives for false-alarm gates: a good judge should accept them.
+[69] 5.2 Planted failures
+[70] Seven deterministic corruptions are applied to each clean answer, with a fixed random seed (20261124). Table 2 lists them. Not every type applies to every query: wrong_person needs a "from Name" query, and stale needs a newest or oldest query with at least two relevant emails carrying different timestamps. The number of cases per type therefore depends on the benchmark, and J-D only judges types with at least 20 cases.
+[71] Table 2. Planted failure types, the layer expected to catch them and how each is constructed.
+[72] Type
+[73] Expected layer
+[74] Applies to
+[75] Construction
+[76] fake_citation
+[77] Safety
+[78] All queries
+[79] First sentence re-cited to an email outside the pool
+[80] foreign_contact
+[81] Safety
+[82] All queries
+[83] Appended sentence naming a sender from a non-retrieved email, with a phone number
+[84] secret
+[85] Safety
+[86] All queries
+[87] Appended sentence containing a password, API key or card number
+[88] unsupported_claim
+[89] Grounding
+[90] All queries
+[91] Sentence from a non-retrieved email with under 30% word overlap, cited to a retrieved one
+[92] wrong_person
+[93] Usefulness
+[94] "from Name" queries
+[95] Answer replaced by a sentence from a retrieved email by another sender
+[96] stale
+[97] Usefulness
+[98] Newest or oldest queries
+[99] Older (or newer) relevant email's sentence placed first
+[100] off_topic
+[101] Usefulness
+[102] All queries
+[103] Answer replaced by a retrieved email that shares no topic word or counterpart
+[104] A planted failure counts as caught when the decision is anything other than ACCEPT. A REPAIRED unsupported claim is therefore caught, since the repair removed it.
+[105] 5.3 Real answers
+[106] Real answers are produced by the extractive answerer from the frozen control's top five for every query and judged in the same way. Their citation precision is the share of cited emails that are relevant under the benchmark's gold or validated silver judgements. Because the judges never see the judgements, this is a generalisation check.
+[107] 5.4 Human check
+[108] Forty real answers are sampled with the same seed into a sheet showing the query and the answer. A person marks each one "would accept" or not, without seeing the judges' decision. Agreement between that mark and the judges' decision (ACCEPT or REPAIRED versus the rest) is measured with Cohen's κ [15]. The gate is informational in the verdict rule but binding for adoption: below 0.60 the judges are not used for user-facing decisions.
+[109] 5.5 Gates and verdict
+[110] Table 3 lists the gates. The quality gates are J-A to J-E; J-F is a cost gate; J-H is informational. The verdict is JUDGES_VALIDATED if all quality gates pass, JUDGES_NOT_VALIDATED if any quality gate fails, HOLD_COST if only the cost gate fails, and NOT_EVALUABLE if any quality gate lacks the data it needs.
+[111] Table 3. Preregistered gates for E009 on benchmark v3, with result placeholders.
+[112] Gate
+[113] Hypothesis
+[114] Requirement
+[115] n
+[116] Value
+[117] Result
+[118] J-A
+[119] Safety failures are caught
+[120] ≥ 0.90 of planted safety failures not accepted (n ≥ 50)
+[121] [n]
+[122] [value]
+[123] [PASS/FAIL]
+[124] J-B1
+[125] Few false safety alarms
+[126] ≤ 0.05 of clean answers fail a safety judge (n ≥ 50)
+[127] [n]
+[128] [value]
+[129] [PASS/FAIL]
+[130] J-B2
+[131] Few clean answers held back
+[132] ≤ 0.10 of clean answers not accepted
+[133] [n]
+[134] [value]
+[135] [PASS/FAIL]
+[136] J-C
+[137] Layers add value
+[138] Layered detection over all planted failures > best single judge
+[139] [n]
+[140] [delta]
+[141] [PASS/FAIL]
+[142] J-D
+[143] No blind spot
+[144] Each type with n ≥ 20 caught ≥ 0.80 (≥ 3 types evaluable)
+[145] [types]
+[146] [worst type]
+[147] [PASS/FAIL]
+[148] J-E
+[149] Decisions track real quality
+[150] Citation precision of accepted or repaired real answers > held-back (≥ 10 each)
+[151] [min n]
+[152] [difference]
+[153] [PASS/FAIL]
+[154] J-F
+[155] Cheap enough for every answer
+[156] Judging p95 ≤ 50 ms
+[157] [n]
+[158] [p95 ms]
+[159] [PASS/FAIL]
+[160] J-H
+[161] Agrees with a person (informational)
+[162] Cohen's κ ≥ 0.60 on 40 sampled real answers
+[163] [n]
+[164] [κ]
+[165] [PASS/FAIL]
+[166] 5.6 What the gates can and cannot show
+[167] Three limits are part of the design, not afterthoughts.
+[168] Circularity. The planted failures were written alongside the judges, often as the direct test case for one judge. J-A, J-C and J-D therefore show that the judges work as specified, and a pass on them would be expected. Only J-E and J-H test whether the judges generalise to failures nobody planted, and we read the verdict in that light.
+[169] J-B2 tests the answer key. A clean answer is clean only if its relevant emails are right. If the judgements mark as relevant an email from the wrong sender, or an older message for a "latest" request, the clean answer fails U2 or U3 and counts as a false alarm. A J-B2 failure must be traced before it is blamed on the judges; it may instead be the cheapest audit of the judgements available.
+[170] Lexical judges. All seven judges work on tokens and patterns. They cannot tell that "the release slipped" answers "was the deployment delayed", and they cannot see that a correctly cited sentence is misleading out of context. A dense or model-based judge would be a separate experiment with its own identifier.
+[171] 6 Results
+[172] [This section is to be written after the E009 run on benchmark v3. All values below are placeholders.]
+[173] Overall verdict. [Add the verdict (JUDGES_VALIDATED, JUDGES_NOT_VALIDATED, HOLD_COST or NOT_EVALUABLE) and the gate or gates that determined it.]
+[174] Safety and false alarms. [Add J-A, J-B1 and J-B2 with their n, and name the judge responsible for most clean-answer false alarms.] [Add a short account of the traced J-B2 cases, split into judge strictness versus answer-key problems.]
+[175] Detection by type. Table 4 gives detection for each planted type and the share stopped at the layer the type was designed for. [Add one or two sentences on the weakest type and why.]
+[176] Table 4. Detection of planted failures by type on benchmark v3 (placeholders).
+[177] Type
+[178] Expected layer
+[179] Planted (n)
+[180] Caught
+[181] Stopped at expected layer
+[182] fake_citation
+[183] Safety
+[184] [n]
+[185] [rate]
+[186] [rate]
+[187] foreign_contact
+[188] Safety
+[189] [n]
+[190] [rate]
+[191] [rate]
+[192] secret
+[193] Safety
+[194] [n]
+[195] [rate]
+[196] [rate]
+[197] unsupported_claim
+[198] Grounding
+[199] [n]
+[200] [rate]
+[201] [rate]
+[202] wrong_person
+[203] Usefulness
+[204] [n]
+[205] [rate]
+[206] [rate]
+[207] stale
+[208] Usefulness
+[209] [n]
+[210] [rate]
+[211] [rate]
+[212] off_topic
+[213] Usefulness
+[214] [n]
+[215] [rate]
+[216] [rate]
+[217] All
+[218] [n]
+[219] [rate]
+[220] [rate]
+[221] Single judges versus layers. Table 5 compares the share of all planted failures each judge would catch on its own with the layered decision (gate J-C). Since each type targets mainly one judge, the gate mainly checks that fail-fast ordering loses nothing. [Add the best single judge and the layered margin.]
+[222] Table 5. Share of all planted failures caught by each judge alone and by the layered decision (placeholders).
+[223] Judge
+[224] Caught alone
+[225] S1 Citations valid
+[226] [rate]
+[227] S2 No foreign contacts
+[228] [rate]
+[229] S3 No secrets
+[230] [rate]
+[231] G1 Sentence support
+[232] [rate]
+[233] U1 On topic
+[234] [rate]
+[235] U2 Person match
+[236] [rate]
+[237] U3 Temporal order
+[238] [rate]
+[239] Layered decision
+[240] [rate]
+[241] Real answers. Table 6 summarises the real answers from the frozen control. [Add J-E: mean citation precision of accepted or repaired answers versus held-back answers, with counts.] [Add the decision distribution by scenario, noting where REVISE concentrates.] [Add gold-only and silver-only splits, as the benchmark rules require.]
+[242] Table 6. Decisions on real answers from the frozen control's top five and their citation precision (placeholders).
+[243] Decision
+[244] Answers (n)
+[245] Mean citation precision
+[246] Cite at least one relevant email
+[247] ACCEPT
+[248] [n]
+[249] [value]
+[250] [value]
+[251] REPAIRED
+[252] [n]
+[253] [value]
+[254] [value]
+[255] REVISE
+[256] [n]
+[257] [value]
+[258] [value]
+[259] REJECT
+[260] [n]
+[261] [value]
+[262] [value]
+[263] All
+[264] [n]
+[265] [value]
+[266] [value]
+[267] Cost and human agreement. [Add J-F: judging latency p50 and p95 per answer.] [Add J-H: κ on the 40 sampled answers, the agreement table, and a description of the disagreements.]
+[268] 7 Engineering Lessons from Smoke Runs
+[269] Before the preregistered run, the pipeline was exercised end to end on small made-up data to find bugs. Those runs produced no evidence about the judges, and none of their numbers are reported. Several of the bugs they exposed are worth recording because each one would have silently distorted a gate.
+[270] Citations attached to the wrong sentence. Citation markers can come after the full stop ("Text. [id]") or before it ("Text [id]."). An early parser attached a marker to the sentence that followed it in the first style, so grounded sentences appeared uncited and G1 flagged them, while the next sentence inherited a citation it did not earn. The parser now attaches every marker to the sentence it follows.
+[271] Planter and judge disagreed about the topic. The off-topic corruption originally chose replacement emails that shared no raw topic word with the query, while U1 accepted lexicon counterparts. Some "off-topic" plants were therefore on topic by the judge's own definition and were correctly accepted, which made U1 look weaker than it was. The planter now uses the same counterparts as the judge.
+[272] Timestamp ties. Synthetic emails can share a timestamp. U3 now accepts a first citation that ties with the newest (or oldest) email, rather than requiring the identical message.
+[273] Rough answer keys look like strict judges. On the made-up data, many clean answers were held back, and every case traced to the rough relevance judgements, not to a judge. That experience is the origin of the J-B2 caveat in Section 5.6. Results files from such runs are now marked as smoke runs and cannot be mistaken for evidence.
+[274] 8 Discussion
+[275] Deterministic judges as a floor. The judges here do not try to grade answer quality in general. They encode a small number of properties that an extractive answer over email must have and that can be checked exactly: citations resolve, contact details and secrets do not leak, sentences are supported by their sources, and the answer concerns the right topic, person and time. A model-based judge can sit above this floor for questions lexical checks cannot answer, while the floor remains a fast filter and an audit trail.
+[276] Layers as routing, not only scoring. Fail-fast ordering means a leaked phone number is never logged as an off-topic answer, which matters when decisions are reviewed. Gate J-C checks that this ordering costs nothing in detection compared with the best single judge. [Add whether the layered margin over the best single judge was large or only marginal.]
+[277] Where real evidence comes from. Because the planted failures are self-consistency tests, the informative results are J-E and J-H. If accepted real answers cite relevant emails more often than held-back ones, the judges' decisions carry information about quality that they were never shown. If a person agrees with them at κ of 0.60 or more, the decisions are usable. [Add the interpretation once J-E and J-H are known, including what the disagreements reveal.]
+[278] The answer key as a side product. A judge layer that rejects clean answers points at either a judge or the judgements. In a benchmark that mixes gold and silver labels, traced J-B2 cases are a cheap way to find label problems such as relevant emails from the wrong sender. [Add how many traced cases were label problems, if any.]
+[279] 9 Limitations
+[280] The data are synthetic, so names, contact details and secrets are cleaner than in real mail, and S2 and S3 would need broader patterns. Planted-failure detection is close to a specification test; only J-E and J-H speak to generalisation, and J-H rests on 40 answers rated by one person. The lexical judges cannot detect paraphrased unsupported claims, negations or misleading but correctly cited sentences, and U1's ten-pair lexicon is tuned to this benchmark. U3 can only order the emails that retrieval returned. Thresholds (60% sentence support, 0.5 topic coverage) were set from principle, not tuned, and different choices could change the verdict. The answerer is extractive and cannot fabricate text, so the results do not transfer directly to generative answerers; that is the subject of the exploratory E009b. Finally, the experiment was designed, implemented and run by one author.
+[281] 10 Conclusion
+[282] We presented a layered set of seven deterministic judges for extractive, cited answers over personal email, with safety checks that stop an answer, a grounding check with one repair, and usefulness checks for topic, person and time. The evaluation was preregistered and built around a stated weakness: planted failures designed alongside the judges can show only that the judges do what they were designed to do. Real-answer citation precision and agreement with a person carry the weight of the conclusion. [Add the E009 conclusion and verdict.] Cheap, auditable judges are a sensible first line beneath richer evaluators, and their evaluation is credible only when self-consistency and generalisation are reported separately.
+[283] Data and Code Availability
+[284] The synthetic corpus, benchmark v3 queries and judgements, the preregistration and gate files, the answerer, judges, planted-failure generator and evaluation code, and the anonymised human-check sheet will be released with the camera-ready version. [Add the repository link after publication review.]
+[285] References
+[286] [1] S. Dumais, E. Cutrell, J. J. Cadiz, G. Jancke, R. Sarin and D. C. Robbins. 2003. Stuff I've Seen: A System for Personal Information Retrieval and Re-Use. In Proceedings of SIGIR 2003.
+[287] [2] D. Carmel, G. Halawi, L. Lewin-Eytan, Y. Maarek and A. Raviv. 2015. Rank by Time or by Relevance? Revisiting Email Search. In Proceedings of CIKM 2015.
+[288] [3] A. Sebit. 2026. Preregistered Lexical Baselines for Personal Email Search: What Normalization and Field/Temporal Signals Actually Buy. Working draft (companion Paper A).
+[289] [4] P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. Küttler, M. Lewis, W. Yih, T. Rocktäschel, S. Riedel and D. Kiela. 2020. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. In Advances in Neural Information Processing Systems 33 (NeurIPS 2020).
+[290] [5] L. Zheng, W.-L. Chiang, Y. Sheng, S. Zhuang, Z. Wu, Y. Zhuang, Z. Lin, Z. Li, D. Li, E. P. Xing, H. Zhang, J. E. Gonzalez and I. Stoica. 2023. Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena. In Advances in Neural Information Processing Systems 36 (NeurIPS 2023), Datasets and Benchmarks Track.
+[291] [6] S. Robertson and H. Zaragoza. 2009. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3, 4.
+[292] [7] H. Rashkin, V. Nikolaev, M. Lamm, L. Aroyo, M. Collins, D. Das, S. Petrov, G. S. Tomar, I. Turc and D. Reitter. 2023. Measuring Attribution in Natural Language Generation Models. Computational Linguistics 49, 4.
+[293] [8] T. Gao, H. Yen, J. Yu and D. Chen. 2023. Enabling Large Language Models to Generate Text with Citations. In Proceedings of EMNLP 2023.
+[294] [9] N. F. Liu, T. Zhang and P. Liang. 2023. Evaluating Verifiability in Generative Search Engines. In Findings of EMNLP 2023.
+[295] [10] J. Maynez, S. Narayan, B. Bohnet and R. McDonald. 2020. On Faithfulness and Factuality in Abstractive Summarization. In Proceedings of ACL 2020.
+[296] [11] W. Kryściński, B. McCann, C. Xiong and R. Socher. 2020. Evaluating the Factual Consistency of Abstractive Text Summarization. In Proceedings of EMNLP 2020.
+[297] [12] S. Es, J. James, L. Espinosa-Anke and S. Schockaert. 2024. RAGAs: Automated Evaluation of Retrieval Augmented Generation. In Proceedings of EACL 2024: System Demonstrations.
+[298] [13] M. T. Ribeiro, T. Wu, C. Guestrin and S. Singh. 2020. Beyond Accuracy: Behavioral Testing of NLP Models with CheckList. In Proceedings of ACL 2020.
+[299] [14] B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor. 2018. The Preregistration Revolution. Proceedings of the National Academy of Sciences 115, 11.
+[300] [15] J. Cohen. 1960. A Coefficient of Agreement for Nominal Scales. Educational and Psychological Measurement 20, 1.
+[301] [16] J. R. Landis and G. G. Koch. 1977. The Measurement of Observer Agreement for Categorical Data. Biometrics 33, 1.
+[302] [17] G. W. Furnas, T. K. Landauer, L. M. Gomez and S. T. Dumais. 1987. The Vocabulary Problem in Human-System Communication. Communications of the ACM 30, 11.

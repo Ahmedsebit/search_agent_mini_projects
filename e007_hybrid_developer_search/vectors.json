@@ -1,0 +1,4 @@
+{
+  "documents": {"429": [1, 0, 0, 0], "oauth": [0, 1, 0, 0], "webhooks": [0.2, 0, 0.8, 0], "paging": [0, 0, 0, 1]},
+  "queries": {"API calls return 429 when I send too much traffic": [0.95, 0.01, 0.03, 0.01]}
+}

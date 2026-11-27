@@ -1,0 +1,10 @@
+experiment: E006
+shared: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\configs\shared_e006.yaml
+output_dir: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e006
+depth: 50
+arms:
+  treatment:
+    base: frozen_control
+    stages:
+    - type: dense
+      encoder: sentence_transformer

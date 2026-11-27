@@ -1,0 +1,6 @@
+[
+  {"id": "429", "title": "HTTP 429 and rate limits", "text": "Back off after a too many requests response and honor the Retry After header."},
+  {"id": "oauth", "title": "OAuth refresh tokens", "text": "Renew an expired access token using a refresh token grant."},
+  {"id": "webhooks", "title": "Webhook delivery", "text": "Validate signatures and acknowledge events quickly to avoid delivery retries."},
+  {"id": "paging", "title": "Cursor pagination", "text": "Use the next cursor to retrieve another page of API results."}
+]

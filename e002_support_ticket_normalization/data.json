@@ -1,0 +1,6 @@
+[
+  {"id": "login", "title": "Authentication password failure", "text": "Samuel Price owns authentication service password recovery incidents."},
+  {"id": "billing", "title": "Billing export failure", "text": "Sam Reed owns invoice export incidents."},
+  {"id": "timeout", "title": "Service timeout", "text": "Database requests exceed the service timeout during maintenance."},
+  {"id": "layout", "title": "Portal layout", "text": "The settings page has an incorrect display width."}
+]

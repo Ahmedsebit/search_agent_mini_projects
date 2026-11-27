@@ -1,0 +1,6 @@
+[
+  {"id": "alice-new", "title": "Atlas handoff", "text": "The Atlas handoff checklist is ready for review.", "metadata": {"sender": "Alice Morgan", "sent_at": "2026-03-20T09:00:00+00:00"}},
+  {"id": "alice-old", "title": "Atlas handoff", "text": "The Atlas handoff checklist is ready for review.", "metadata": {"sender": "Alice Morgan", "sent_at": "2026-01-01T09:00:00+00:00"}},
+  {"id": "bob", "title": "Alice Morgan meeting", "text": "Bob forwarded an Atlas handoff agenda mentioning Alice Morgan.", "metadata": {"sender": "Bob Taylor", "sent_at": "2026-03-19T09:00:00+00:00"}},
+  {"id": "budget", "title": "Budget review", "text": "The quarterly budget review is scheduled.", "metadata": {"sender": "Casey Stone", "sent_at": "2026-03-18T09:00:00+00:00"}}
+]

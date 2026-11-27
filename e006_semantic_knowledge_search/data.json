@@ -1,0 +1,6 @@
+[
+  {"id": "password", "title": "Account recovery", "text": "Reset a forgotten password using the recovery link on the sign in screen."},
+  {"id": "billing", "title": "Update payment details", "text": "Change the card used for your subscription in billing settings."},
+  {"id": "exports", "title": "Download reports", "text": "Export a report as a CSV file from the analytics dashboard."},
+  {"id": "deletion", "title": "Remove your account", "text": "Permanently delete your profile and associated records from privacy settings."}
+]

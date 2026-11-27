@@ -1,0 +1,5 @@
+experiment: E009
+shared: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\configs\shared_e009.yaml
+output_dir: C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e009
+depth: 50
+arms: {}

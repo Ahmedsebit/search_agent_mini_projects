@@ -1,0 +1,2 @@
+control: wrote C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\runs\e003\control.json; gain_mode=exponential; tokenizer=packages.search.retrieval.bm25:tokenize; k1=1.5 b=0.75 (read from BM25Retriever)
+control parity vs frozen E002b: PASS (0 mismatches)

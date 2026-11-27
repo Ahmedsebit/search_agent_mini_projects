@@ -1,0 +1,7 @@
+Wrote C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\lexical\e001-bm25-baseline.json and C:\Users\ahmedsebit\OneDrive - Microsoft\research_papers\updated\artifacts\run-20261127-115610\lexical\e001-bm25-baseline.md
+precision@10: 0.4955
+recall@10: 0.3357
+recall@50: 0.6876
+mrr: 0.6837
+dcg@10: 12.1986
+ndcg@10: 0.5956
